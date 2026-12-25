@@ -449,6 +449,90 @@
     // =========================================================================
     // 4. UTILITIES (Toast, Modal, SVG Avatars, Random Helpers)
     // =========================================================================
+    function escapeHtml(str) {
+      return String(str ?? "")
+        .replace(/&/g, "&amp;")
+        .replace(/</g, "&lt;")
+        .replace(/>/g, "&gt;")
+        .replace(/"/g, "&quot;")
+        .replace(/'/g, "&#39;");
+    }
+
+    function showToast(message, type = "info") {
+      const container = document.getElementById("toast-container");
+      if (!container) return;
+
+      const styles = {
+        success: "bg-emerald-600 border-emerald-300 text-white",
+        error: "bg-rose-600 border-rose-300 text-white",
+        warning: "bg-amber-500 border-amber-200 text-slate-950",
+        info: "bg-sky-700 border-sky-300 text-white"
+      };
+      const icons = {
+        success: "✅",
+        error: "❌",
+        warning: "⚠️",
+        info: "ℹ️"
+      };
+
+      const toast = document.createElement("div");
+      toast.className = `pointer-events-auto flex items-center gap-2.5 px-4 py-3 rounded-2xl border-2 shadow-2xl font-bold text-sm transition-all duration-300 opacity-0 translate-y-2 ${styles[type] || styles.info}`;
+      toast.innerHTML = `<span class="text-base shrink-0">${icons[type] || icons.info}</span><span class="leading-snug">${escapeHtml(message)}</span>`;
+      container.appendChild(toast);
+
+      requestAnimationFrame(() => {
+        toast.classList.remove("opacity-0", "translate-y-2");
+      });
+
+      setTimeout(() => {
+        toast.classList.add("opacity-0", "-translate-y-2");
+        setTimeout(() => toast.remove(), 300);
+      }, 3600);
+    }
+
+    function openModal(html) {
+      const root = document.getElementById("modal-root");
+      if (!root) return;
+      root.innerHTML = html;
+      root.classList.remove("hidden");
+      root.classList.add("flex");
+    }
+
+    function closeModal() {
+      const root = document.getElementById("modal-root");
+      if (!root) return;
+      root.classList.add("hidden");
+      root.classList.remove("flex");
+      root.innerHTML = "";
+    }
+
+    function generateRoomCode() {
+      const chars = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789";
+      let code = "";
+      for (let i = 0; i < 4; i++) {
+        code += chars.charAt(Math.floor(Math.random() * chars.length));
+      }
+      return code;
+    }
+
+    function shuffleArray(arr) {
+      const copy = [...arr];
+      for (let i = copy.length - 1; i > 0; i--) {
+        const j = Math.floor(Math.random() * (i + 1));
+        [copy[i], copy[j]] = [copy[j], copy[i]];
+      }
+      return copy;
+    }
+
+    const SVG_ICONS = {
+      gear: `<svg xmlns="http://www.w3.org/2000/svg" class="w-5 h-5" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2"><path stroke-linecap="round" stroke-linejoin="round" d="M10.325 4.317c.426-1.756 2.924-1.756 3.35 0a1.724 1.724 0 002.573 1.066c1.543-.94 3.31.826 2.37 2.37a1.724 1.724 0 001.065 2.572c1.756.426 1.756 2.924 0 3.35a1.724 1.724 0 00-1.066 2.573c.94 1.543-.826 3.31-2.37 2.37a1.724 1.724 0 00-2.572 1.065c-.426 1.756-2.924 1.756-3.35 0a1.724 1.724 0 00-2.573-1.066c-1.543.94-3.31-.826-2.37-2.37a1.724 1.724 0 00-1.065-2.572c-1.756-.426-1.756-2.924 0-3.35a1.724 1.724 0 001.066-2.573c-.94-1.543.826-3.31 2.37-2.37.996.608 2.296.07 2.572-1.065z"/><path stroke-linecap="round" stroke-linejoin="round" d="M15 12a3 3 0 11-6 0 3 3 0 016 0z"/></svg>`,
+      blueAgent: `<svg viewBox="0 0 64 64" class="w-full h-full" xmlns="http://www.w3.org/2000/svg"><circle cx="32" cy="32" r="30" fill="#0d5da8" stroke="#bae6fd" stroke-width="3"/><circle cx="32" cy="24" r="10" fill="#e0f2fe"/><path d="M16 52c2-11 9-16 16-16s14 5 16 16" fill="#38bdf8"/><rect x="21" y="21" width="22" height="5" rx="2.5" fill="#0f172a"/></svg>`,
+      redAgent: `<svg viewBox="0 0 64 64" class="w-full h-full" xmlns="http://www.w3.org/2000/svg"><circle cx="32" cy="32" r="30" fill="#a82112" stroke="#fecaca" stroke-width="3"/><circle cx="32" cy="24" r="10" fill="#fee2e2"/><path d="M16 52c2-11 9-16 16-16s14 5 16 16" fill="#f87171"/><rect x="21" y="21" width="22" height="5" rx="2.5" fill="#0f172a"/></svg>`,
+      bystander: `<span class="text-xl sm:text-2xl leading-none">🧑</span>`,
+      bomb: `<span class="text-xl sm:text-2xl leading-none">💣</span>`
+    };
+
+    // =========================================================================
     // 5. WORD CATEGORIES & EXCEL EXPORT / STRICT IMPORT (SheetJS)
     // =========================================================================
     function getRoomCategories(room) {
@@ -552,6 +636,7 @@
         };
 
         await dbUpdateRoom(state.roomCode, { wordCategories: updatedCats });
+        if (state.roomData) state.roomData.wordCategories = updatedCats;
         state.selectedCategoryId = catId;
         showToast(`นำเข้าหมวด "${catName}" สำเร็จ! (${importedWords.length} คำ)`, "success");
         openWordBankModal();
@@ -1349,6 +1434,7 @@
           const nextCats = { ...getRoomCategories(state.roomData) };
           delete nextCats.cat_default;
           await dbUpdateRoom(state.roomCode, { wordCategories: nextCats });
+          if (state.roomData) state.roomData.wordCategories = nextCats;
           showToast("ลบคำศัพท์ Default ออกทั้งหมดแล้ว", "info");
           openWordBankModal();
         };
@@ -1367,6 +1453,7 @@
           [catId]: { id: catId, name, isDefault: false, enabled: true, words: [] }
         };
         await dbUpdateRoom(state.roomCode, { wordCategories: nextCats });
+        if (state.roomData) state.roomData.wordCategories = nextCats;
         state.selectedCategoryId = catId;
         openWordBankModal();
       };
@@ -1388,6 +1475,7 @@
             [cid]: { ...cats[cid], enabled: !cats[cid].enabled }
           };
           await dbUpdateRoom(state.roomCode, { wordCategories: nextCats });
+          if (state.roomData) state.roomData.wordCategories = nextCats;
           openWordBankModal();
         };
       });
@@ -1398,6 +1486,7 @@
           const nextCats = { ...getRoomCategories(state.roomData) };
           delete nextCats[cid];
           await dbUpdateRoom(state.roomCode, { wordCategories: nextCats });
+          if (state.roomData) state.roomData.wordCategories = nextCats;
           if (state.selectedCategoryId === cid) state.selectedCategoryId = null;
           showToast("ลบหมวดคำศัพท์แล้ว", "info");
           openWordBankModal();
@@ -1426,6 +1515,7 @@
             [activeCat.id]: { ...cats[activeCat.id], words: [val, ...curWords] }
           };
           await dbUpdateRoom(state.roomCode, { wordCategories: nextCats });
+          if (state.roomData) state.roomData.wordCategories = nextCats;
           openWordBankModal();
         };
 
@@ -1444,6 +1534,7 @@
               [activeCat.id]: { ...cats[activeCat.id], words: nextWords }
             };
             await dbUpdateRoom(state.roomCode, { wordCategories: nextCats });
+            if (state.roomData) state.roomData.wordCategories = nextCats;
             openWordBankModal();
           };
         });
