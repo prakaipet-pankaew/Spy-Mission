@@ -1,0 +1,2085 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>CODENAMES THAI — เกมรหัสลับมัลติเพลเยอร์</title>
+
+  <!-- Tailwind CSS -->
+  <script src="https://cdn.tailwindcss.com"></script>
+
+  <!-- SheetJS (xlsx) for strict Excel Export / Import -->
+  <script src="https://cdn.sheetjs.com/xlsx-0.20.3/package/dist/xlsx.full.min.js"></script>
+
+  <!-- Google Fonts: Prompt (Thai) + Inter -->
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@600;800;900&family=Prompt:wght@400;500;600;700;800;900&display=swap" rel="stylesheet">
+
+  <style>
+    :root {
+      --bg-teal-light: #166987;
+      --bg-teal-dark: #0e4b64;
+      --card-cream: #f7e6cf;
+      --card-cream-tab: #e8cfa9;
+      --card-cream-border: #d9b88c;
+      --team-blue: #1580d8;
+      --team-blue-dark: #0b4c8c;
+      --team-red: #d94126;
+      --team-red-dark: #8c1e10;
+      --neutral-gray: #9a9488;
+      --bomb-dark: #1d1f23;
+    }
+
+    * {
+      box-sizing: border-box;
+      font-family: 'Prompt', 'Inter', sans-serif;
+      -webkit-tap-highlight-color: transparent;
+    }
+
+    body {
+      margin: 0;
+      min-height: 100vh;
+      background-color: var(--bg-teal-dark);
+      background-image:
+        radial-gradient(rgba(255, 255, 255, 0.08) 2px, transparent 2px),
+        radial-gradient(circle at 50% 30%, var(--bg-teal-light) 0%, var(--bg-teal-dark) 80%);
+      background-size: 16px 16px, 100% 100%;
+      color: #ffffff;
+      overflow-x: hidden;
+    }
+
+    /* Classic Codenames Cream Card */
+    .cn-card {
+      position: relative;
+      background: linear-gradient(180deg, #fbf0e0 0%, #f5dec0 100%);
+      border: 2px solid #d4b083;
+      border-radius: 10px;
+      box-shadow: 0 4px 0 #8a6d4b, 0 6px 12px rgba(0, 0, 0, 0.28);
+      transition: transform 0.14s ease, box-shadow 0.14s ease, filter 0.14s ease;
+      overflow: hidden;
+      user-select: none;
+    }
+
+    .cn-card::before {
+      content: "";
+      display: block;
+      height: 18%;
+      min-height: 8px;
+      background: linear-gradient(180deg, #ecd3b0 0%, #e4c59a 100%);
+      border-bottom: 1px solid rgba(138, 109, 75, 0.35);
+    }
+
+    .cn-card-clickable:hover {
+      transform: translateY(-2px);
+      box-shadow: 0 6px 0 #8a6d4b, 0 10px 16px rgba(0, 0, 0, 0.35);
+      filter: brightness(1.03);
+    }
+
+    .cn-card-clickable:active {
+      transform: translateY(2px);
+      box-shadow: 0 2px 0 #8a6d4b, 0 3px 6px rgba(0, 0, 0, 0.25);
+    }
+
+    /* Revealed Card Styles */
+    .cn-card.revealed-blue {
+      background: linear-gradient(135deg, #2798f5 0%, #0d5da8 100%);
+      border-color: #7cc4ff;
+      box-shadow: 0 4px 0 #073869, 0 6px 12px rgba(0,0,0,0.35);
+    }
+    .cn-card.revealed-blue::before { display: none; }
+
+    .cn-card.revealed-red {
+      background: linear-gradient(135deg, #f05a37 0%, #a82112 100%);
+      border-color: #ff9c85;
+      box-shadow: 0 4px 0 #661006, 0 6px 12px rgba(0,0,0,0.35);
+    }
+    .cn-card.revealed-red::before { display: none; }
+
+    .cn-card.revealed-neutral {
+      background: linear-gradient(135deg, #b5ae9f 0%, #7c7568 100%);
+      border-color: #d6d0c4;
+      box-shadow: 0 4px 0 #524d43, 0 6px 12px rgba(0,0,0,0.3);
+    }
+    .cn-card.revealed-neutral::before { display: none; }
+
+    .cn-card.revealed-bomb {
+      background: linear-gradient(135deg, #33373e 0%, #111316 100%);
+      border-color: #ef4444;
+      box-shadow: 0 4px 0 #000000, 0 0 18px rgba(239, 68, 68, 0.65);
+    }
+    .cn-card.revealed-bomb::before { display: none; }
+
+    /* Spymaster Secret Key Overlays (Unrevealed cards seen by Spy) */
+    .spy-key-blue {
+      background: linear-gradient(180deg, #d7edff 0%, #99d0ff 100%) !important;
+      border: 3px solid #1580d8 !important;
+      box-shadow: 0 4px 0 #0b4c8c !important;
+    }
+    .spy-key-red {
+      background: linear-gradient(180deg, #ffe0d9 0%, #ffaa99 100%) !important;
+      border: 3px solid #d94126 !important;
+      box-shadow: 0 4px 0 #8c1e10 !important;
+    }
+    .spy-key-neutral {
+      background: linear-gradient(180deg, #f3efe6 0%, #dcd4c6 100%) !important;
+      border: 2px solid #9a9488 !important;
+    }
+    .spy-key-bomb {
+      background: linear-gradient(180deg, #3a3d45 0%, #181a1f 100%) !important;
+      border: 3px solid #ef4444 !important;
+      color: #ffffff !important;
+    }
+    .spy-key-bomb .card-word {
+      color: #ffffff !important;
+    }
+
+    /* Comic Speech Bubble */
+    .speech-bubble {
+      position: relative;
+      background: #ffffff;
+      color: #111827;
+      border-radius: 9999px;
+      box-shadow: 0 6px 0 rgba(0, 0, 0, 0.22), 0 10px 24px rgba(0, 0, 0, 0.3);
+    }
+    .speech-bubble::before {
+      content: "";
+      position: absolute;
+      left: -14px;
+      top: 50%;
+      transform: translateY(-50%);
+      width: 0;
+      height: 0;
+      border-top: 10px solid transparent;
+      border-bottom: 10px solid transparent;
+      border-right: 16px solid #ffffff;
+    }
+
+    /* Ready Button Glow & Sunken State */
+    .btn-ready {
+      background: linear-gradient(180deg, #334155 0%, #1e293b 100%);
+      border: 3px solid #64748b;
+      color: #e2e8f0;
+      box-shadow: 0 6px 0 #0f172a, 0 8px 16px rgba(0, 0, 0, 0.35);
+      transition: all 0.16s ease;
+    }
+    .btn-ready.is-ready {
+      background: linear-gradient(180deg, #22c55e 0%, #16a34a 100%);
+      border-color: #86efac;
+      color: #ffffff;
+      transform: translateY(4px);
+      box-shadow: inset 0 4px 10px rgba(0, 0, 0, 0.38), 0 0 24px rgba(74, 222, 128, 0.85);
+    }
+
+    /* Tactile Game Buttons */
+    .btn-game {
+      transition: transform 0.12s ease, box-shadow 0.12s ease, filter 0.12s ease;
+    }
+    .btn-game:active:not(:disabled) {
+      transform: translateY(3px);
+    }
+
+    /* Custom Scrollbar */
+    ::-webkit-scrollbar { width: 8px; height: 8px; }
+    ::-webkit-scrollbar-track { background: rgba(0, 0, 0, 0.15); border-radius: 8px; }
+    ::-webkit-scrollbar-thumb { background: rgba(255, 255, 255, 0.28); border-radius: 8px; }
+    ::-webkit-scrollbar-thumb:hover { background: rgba(255, 255, 255, 0.45); }
+
+    /* Pulse animation for active guesser */
+    @keyframes activeGlow {
+      0%, 100% { box-shadow: 0 0 0 0 rgba(250, 204, 21, 0.7); }
+      50% { box-shadow: 0 0 0 12px rgba(250, 204, 21, 0); }
+    }
+    .active-guesser-pulse {
+      animation: activeGlow 1.6s infinite;
+    }
+  </style>
+</head>
+<body class="flex flex-col min-h-screen">
+
+  <!-- Global Notification Toast -->
+  <div id="toast-container" class="fixed top-4 right-4 z-[100] flex flex-col gap-2 max-w-sm w-full pointer-events-none px-4 sm:px-0"></div>
+
+  <!-- Main App Container -->
+  <div id="app" class="flex-1 flex flex-col w-full">
+    <div class="flex-1 flex flex-col items-center justify-center p-6 text-center">
+      <div class="w-14 h-14 border-4 border-white/30 border-t-white rounded-full animate-spin mb-4"></div>
+      <h2 class="text-xl font-bold tracking-wide">กำลังเชื่อมต่อเซิร์ฟเวอร์เกม...</h2>
+      <p class="text-sm text-sky-200 mt-1">Codenames Thai Multiplayer</p>
+    </div>
+  </div>
+
+  <!-- Custom Modal Container -->
+  <div id="modal-root" class="fixed inset-0 z-50 hidden items-center justify-center bg-black/70 backdrop-blur-sm p-4"></div>
+
+  <!-- Firebase & Application Logic -->
+  <script type="module">
+    import { initializeApp, deleteApp } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-app.js";
+    import { getAuth, signInAnonymously, signInWithCustomToken } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-auth.js";
+    import { getFirestore, doc, setDoc, getDoc, updateDoc, onSnapshot } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-firestore.js";
+    import { getDatabase, ref as rtdbRef, set as rtdbSet, get as rtdbGet, update as rtdbUpdate, onValue as rtdbOnValue, off as rtdbOff } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-database.js";
+
+    // =========================================================================
+    // 1. DEFAULT THAI WORD BANK & EXCEL TEMPLATE SIGNATURE
+    // =========================================================================
+    const EXCEL_SHEET_NAME = "CodenamesWords";
+    const EXCEL_TEMPLATE_ID = "CODENAMES_TH_V1";
+
+    const DEFAULT_THAI_WORDS = [
+      "ช้าง", "มะม่วง", "พระอาทิตย์", "ภูเขาไฟ", "หุ่นยนต์", "สายรุ้ง", "กระเป๋า", "นาฬิกา", "กาแฟ", "ทะเล",
+      "มังกร", "ปราสาท", "เครื่องบิน", "รถไฟ", "จักรยาน", "กีตาร์", "เปียโน", "ฟุตบอล", "มวยไทย", "ว่ายน้ำ",
+      "พิซซ่า", "ส้มตำ", "ต้มยำกุ้ง", "ไอศกรีม", "ช็อกโกแลต", "ทุเรียน", "แตงโม", "กล้วย", "สับปะรด", "มะพร้าว",
+      "หมอ", "ตำรวจ", "นักบิน", "เชฟ", "ครู", "นักร้อง", "โจรสลัด", "นินจา", "อัศวิน", "แม่มด",
+      "โรงเรียน", "โรงพยาบาล", "สนามบิน", "ตลาดนัด", "วัด", "ห้องสมุด", "โรงหนัง", "สวนสัตว์", "พิพิธภัณฑ์", "ธนาคาร",
+      "แมว", "หมา", "สิงโต", "เสือ", "เพนกวิน", "ปลาฉลาม", "ผีเสื้อ", "จระเข้", "ยีราฟ", "แพนด้า",
+      "โทรศัพท์", "คอมพิวเตอร์", "กล้องถ่ายรูป", "โทรทัศน์", "หูฟัง", "ร่ม", "แว่นตา", "รองเท้า", "หมวก", "กุญแจ",
+      "เพชร", "ทองคำ", "เงิน", "มงกุฎ", "ดาบ", "โล่", "ธนู", "ระเบิด", "เข็มทิศ", "แผนที่",
+      "ดวงจันทร์", "ดาวอังคาร", "อวกาศ", "จรวด", "มนุษย์ต่างดาว", "เมฆ", "ฝน", "หิมะ", "พายุ", "ฟ้าผ่า",
+      "หนังสือ", "ปากกา", "ดินสอ", "กรรไกร", "กระจก", "เทียนไข", "ไฟฉาย", "เก้าอี้", "เตียงนอน", "ประตู",
+      "กรุงเทพ", "เชียงใหม่", "ภูเก็ต", "ญี่ปุ่น", "อียิปต์", "ปารีส", "นิวยอร์ก", "ลอนดอน", "โตเกียว", "เกาหลี",
+      "ความรัก", "ความฝัน", "เวลา", "เสียงเพลง", "ความลับ", "เงา", "ไฟ", "น้ำแข็ง", "ลม", "ดิน"
+    ];
+
+    // =========================================================================
+    // 2. DATABASE ADAPTER (Supports Built-in Firestore & Custom RTDB)
+    // =========================================================================
+    const HARDCODED_FIREBASE_CONFIG = {
+      apiKey: "AIzaSyDEKDx0-odrt0pX4AotJQOGs3DCffqXe5E",
+      authDomain: "spy-mission-31237.firebaseapp.com",
+      databaseURL: "https://spy-mission-31237-default-rtdb.asia-southeast1.firebasedatabase.app",
+      projectId: "spy-mission-31237",
+      storageBucket: "spy-mission-31237.firebasestorage.app",
+      messagingSenderId: "950928088091",
+      appId: "1:950928088091:web:e6fd87508026875ce8ecbe",
+      measurementId: "G-1DJPK6TVH2"
+    };
+
+    const CUSTOM_FB_STORAGE_KEY = "codenames_th_custom_fb_config";
+    const SESSION_STORAGE_KEY = "codenames_th_player_session";
+
+    let fbApp = null;
+    let fbAuth = null;
+    let fbDb = null;
+    let dbMode = "firestore"; // 'firestore' | 'rtdb'
+    let currentUid = null;
+    let appId = typeof __app_id !== "undefined" ? __app_id : "codenames-th-app";
+
+    function safeStorageGet(key) {
+      try { return localStorage.getItem(key); } catch { return null; }
+    }
+    function safeStorageSet(key, val) {
+      try { localStorage.setItem(key, val); } catch {}
+    }
+    function safeStorageRemove(key) {
+      try { localStorage.removeItem(key); } catch {}
+    }
+
+    async function initFirebase() {
+      try {
+        if (fbApp) {
+          await deleteApp(fbApp).catch(() => {});
+          fbApp = null;
+        }
+
+        const customConfigStr = safeStorageGet(CUSTOM_FB_STORAGE_KEY);
+        let config = null;
+
+        if (customConfigStr) {
+          config = JSON.parse(customConfigStr);
+          dbMode = config.databaseURL ? "rtdb" : "firestore";
+        } else if (HARDCODED_FIREBASE_CONFIG) {
+          config = HARDCODED_FIREBASE_CONFIG;
+          dbMode = config.databaseURL ? "rtdb" : "firestore";
+        } else if (typeof __firebase_config !== "undefined" && __firebase_config) {
+          config = JSON.parse(__firebase_config);
+          dbMode = "firestore";
+        }
+
+        if (!config) {
+          showToast("ยังไม่ได้ตั้งค่า Firebase Config กรุณากดไอคอนเฟืองเพื่อตั้งค่า", "warning");
+          renderApp();
+          return;
+        }
+
+        fbApp = initializeApp(config);
+        fbAuth = getAuth(fbApp);
+
+        if (!customConfigStr && !HARDCODED_FIREBASE_CONFIG && typeof __initial_auth_token !== "undefined" && __initial_auth_token) {
+          await signInWithCustomToken(fbAuth, __initial_auth_token);
+        } else {
+          await signInAnonymously(fbAuth);
+        }
+        currentUid = fbAuth.currentUser?.uid || ("user_" + Math.random().toString(36).slice(2, 10));
+
+        if (dbMode === "rtdb") {
+          fbDb = getDatabase(fbApp);
+        } else {
+          fbDb = getFirestore(fbApp);
+        }
+      } catch (err) {
+        console.error("Firebase init error:", err);
+        showToast("เชื่อมต่อ Firebase ไม่สำเร็จ: " + err.message, "error");
+      }
+      renderApp();
+    }
+
+    function getRoomDocRef(roomCode) {
+      return doc(fbDb, "artifacts", appId, "public", "data", "rooms", roomCode);
+    }
+
+    async function dbGetRoom(roomCode) {
+      if (!fbDb || !currentUid) throw new Error("ยังไม่ได้เชื่อมต่อฐานข้อมูล");
+      if (dbMode === "rtdb") {
+        const snap = await rtdbGet(rtdbRef(fbDb, `codenames_rooms/${roomCode}`));
+        return snap.exists() ? snap.val() : null;
+      } else {
+        const snap = await getDoc(getRoomDocRef(roomCode));
+        return snap.exists() ? snap.data() : null;
+      }
+    }
+
+    async function dbSetRoom(roomCode, data) {
+      if (!fbDb || !currentUid) throw new Error("ยังไม่ได้เชื่อมต่อฐานข้อมูล");
+      if (dbMode === "rtdb") {
+        await rtdbSet(rtdbRef(fbDb, `codenames_rooms/${roomCode}`), data);
+      } else {
+        await setDoc(getRoomDocRef(roomCode), data);
+      }
+    }
+
+    // Converts dot-notation keys for RTDB (e.g. "match.votes" -> "match/votes")
+    function normalizePartialForRtdb(partialData) {
+      const out = {};
+      for (const [k, v] of Object.entries(partialData)) {
+        out[k.replace(/\./g, "/")] = v;
+      }
+      return out;
+    }
+
+    async function dbUpdateRoom(roomCode, partialData) {
+      if (!fbDb || !currentUid) throw new Error("ยังไม่ได้เชื่อมต่อฐานข้อมูล");
+      if (dbMode === "rtdb") {
+        await rtdbUpdate(rtdbRef(fbDb, `codenames_rooms/${roomCode}`), normalizePartialForRtdb(partialData));
+      } else {
+        await updateDoc(getRoomDocRef(roomCode), partialData);
+      }
+    }
+
+    let unsubscribeRoom = null;
+    function dbSubscribeRoom(roomCode, callback) {
+      if (unsubscribeRoom) {
+        unsubscribeRoom();
+        unsubscribeRoom = null;
+      }
+      if (!fbDb || !currentUid) return;
+
+      if (dbMode === "rtdb") {
+        const r = rtdbRef(fbDb, `codenames_rooms/${roomCode}`);
+        const handler = (snap) => callback(snap.exists() ? snap.val() : null);
+        rtdbOnValue(r, handler, (err) => {
+          console.error("RTDB Error:", err);
+          showToast("เกิดข้อผิดพลาดในการซิงค์ข้อมูล", "error");
+        });
+        unsubscribeRoom = () => rtdbOff(r, "value", handler);
+      } else {
+        unsubscribeRoom = onSnapshot(
+          getRoomDocRef(roomCode),
+          (snap) => callback(snap.exists() ? snap.data() : null),
+          (err) => {
+            console.error("Firestore Error:", err);
+            showToast("เกิดข้อผิดพลาดในการซิงค์ข้อมูล", "error");
+          }
+        );
+      }
+    }
+
+    // =========================================================================
+    // 3. APPLICATION STATE
+    // =========================================================================
+    const state = {
+      view: "landing", // 'landing' | 'admin-setup' | 'admin-room' | 'player-join-code' | 'player-join-name' | 'player-room'
+      role: null,      // 'admin' | 'player'
+      roomCode: null,
+      roomData: null,
+      playerId: null,
+      playerName: "",
+      pendingRoomCode: "",
+      setupTeams: ["ทีมพยัคฆ์", "ทีมมังกร"],
+      spyHintWord: "",
+      spyHintCount: 1,
+      timerInterval: null,
+      lastTimerAutoActionKey: null
+    };
+
+    // =========================================================================
+    // 4. UTILITIES (Toast, Modal, SVG Avatars, Random Helpers)
+    // =========================================================================
+    function showToast(message, type = "info") {
+      const container = document.getElementById("toast-container");
+      if (!container) return;
+      const el = document.createElement("div");
+      const colors = {
+        info: "bg-sky-600 border-sky-300",
+        success: "bg-emerald-600 border-emerald-300",
+        error: "bg-rose-600 border-rose-300",
+        warning: "bg-amber-600 border-amber-300"
+      };
+      el.className = `pointer-events-auto px-4 py-3 rounded-xl border-2 text-white font-semibold shadow-xl text-sm flex items-center justify-between gap-2 transition-all duration-300 ${colors[type] || colors.info}`;
+      el.innerHTML = `<span>${escapeHtml(message)}</span>`;
+      container.appendChild(el);
+      setTimeout(() => {
+        el.style.opacity = "0";
+        el.style.transform = "translateY(-8px)";
+        setTimeout(() => el.remove(), 300);
+      }, 3400);
+    }
+
+    function openModal(htmlContent) {
+      const root = document.getElementById("modal-root");
+      root.innerHTML = htmlContent;
+      root.classList.remove("hidden");
+      root.classList.add("flex");
+    }
+
+    function closeModal() {
+      const root = document.getElementById("modal-root");
+      root.classList.add("hidden");
+      root.classList.remove("flex");
+      root.innerHTML = "";
+    }
+
+    function escapeHtml(str) {
+      if (str === null || str === undefined) return "";
+      return String(str)
+        .replace(/&/g, "&amp;")
+        .replace(/</g, "&lt;")
+        .replace(/>/g, "&gt;")
+        .replace(/"/g, "&quot;")
+        .replace(/'/g, "&#039;");
+    }
+
+    function generateRoomCode() {
+      const chars = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789";
+      let code = "";
+      for (let i = 0; i < 4; i++) {
+        code += chars.charAt(Math.floor(Math.random() * chars.length));
+      }
+      return code;
+    }
+
+    function shuffleArray(arr) {
+      const a = [...arr];
+      for (let i = a.length - 1; i > 0; i--) {
+        const j = Math.floor(Math.random() * (i + 1));
+        [a[i], a[j]] = [a[j], a[i]];
+      }
+      return a;
+    }
+
+    const SVG_ICONS = {
+      blueAgent: `
+        <svg viewBox="0 0 64 64" class="w-full h-full">
+          <defs>
+            <linearGradient id="bgBlue" x1="0" y1="0" x2="1" y2="1">
+              <stop offset="0%" stop-color="#38bdf8"/>
+              <stop offset="100%" stop-color="#0369a1"/>
+            </linearGradient>
+          </defs>
+          <circle cx="32" cy="32" r="30" fill="url(#bgBlue)" stroke="#bae6fd" stroke-width="3"/>
+          <circle cx="32" cy="24" r="10" fill="#e0f2fe"/>
+          <path d="M14 52 C14 39, 50 39, 50 52" fill="#0c4a6e"/>
+          <rect x="24" y="21" width="16" height="4" rx="2" fill="#0f172a"/>
+        </svg>`,
+      redAgent: `
+        <svg viewBox="0 0 64 64" class="w-full h-full">
+          <defs>
+            <linearGradient id="bgRed" x1="0" y1="0" x2="1" y2="1">
+              <stop offset="0%" stop-color="#fb7185"/>
+              <stop offset="100%" stop-color="#b91c1c"/>
+            </linearGradient>
+          </defs>
+          <circle cx="32" cy="32" r="30" fill="url(#bgRed)" stroke="#fecdd3" stroke-width="3"/>
+          <circle cx="32" cy="24" r="10" fill="#ffe4e6"/>
+          <path d="M14 52 C14 39, 50 39, 50 52" fill="#7f1d1d"/>
+          <rect x="24" y="21" width="16" height="4" rx="2" fill="#0f172a"/>
+        </svg>`,
+      bomb: `
+        <svg viewBox="0 0 64 64" class="w-7 h-7 sm:w-9 sm:h-9 mx-auto">
+          <circle cx="30" cy="38" r="18" fill="#111827" stroke="#ef4444" stroke-width="3"/>
+          <rect x="25" y="16" width="10" height="6" rx="2" fill="#6b7280"/>
+          <path d="M30 16 Q36 6 46 10" fill="none" stroke="#f59e0b" stroke-width="3" stroke-linecap="round"/>
+          <circle cx="48" cy="10" r="4" fill="#ef4444"/>
+          <circle cx="24" cy="32" r="4" fill="#374151"/>
+        </svg>`,
+      bystander: `
+        <svg viewBox="0 0 64 64" class="w-6 h-6 sm:w-8 sm:h-8 mx-auto opacity-85">
+          <circle cx="32" cy="24" r="10" fill="#e5e7eb"/>
+          <path d="M16 52 C16 40, 48 40, 48 52" fill="#d1d5db"/>
+        </svg>`,
+      gear: `
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" class="w-5 h-5">
+          <circle cx="12" cy="12" r="3"/>
+          <path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9c.26.6.85 1 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/>
+        </svg>`
+    };
+
+    // =========================================================================
+    // 5. EXCEL EXPORT & STRICT IMPORT (SheetJS)
+    // =========================================================================
+    function exportWordsToExcel() {
+      const words = state.roomData?.wordBank || DEFAULT_THAI_WORDS;
+      const rows = words.map((w) => ({
+        TEMPLATE_ID: EXCEL_TEMPLATE_ID,
+        WORD: w
+      }));
+      const ws = XLSX.utils.json_to_sheet(rows, { header: ["TEMPLATE_ID", "WORD"] });
+      ws["!cols"] = [{ wch: 22 }, { wch: 30 }];
+      const wb = XLSX.utils.book_new();
+      XLSX.utils.book_append_sheet(wb, ws, EXCEL_SHEET_NAME);
+      XLSX.writeFile(wb, `Codenames_Words_${state.roomCode || "Template"}.xlsx`);
+      showToast("ดาวน์โหลดไฟล์ Excel คำศัพท์เรียบร้อยแล้ว", "success");
+    }
+
+    async function handleImportExcelFile(file) {
+      if (!file) return;
+      try {
+        const buffer = await file.arrayBuffer();
+        const wb = XLSX.read(buffer, { type: "array" });
+
+        if (!wb.SheetNames.includes(EXCEL_SHEET_NAME)) {
+          showToast(`ไฟล์ไม่ถูกต้อง! ต้องเป็นไฟล์ Excel ที่ Export จากเกมนี้เท่านั้น (ไม่พบชีต ${EXCEL_SHEET_NAME})`, "error");
+          return;
+        }
+
+        const ws = wb.Sheets[EXCEL_SHEET_NAME];
+        const rows = XLSX.utils.sheet_to_json(ws, { defval: "" });
+
+        if (!rows.length || !("TEMPLATE_ID" in rows[0]) || !("WORD" in rows[0])) {
+          showToast("โครงสร้างคอลัมน์ไม่ตรงกับต้นแบบของเกมนี้ (ต้องมีคอลัมน์ TEMPLATE_ID และ WORD)", "error");
+          return;
+        }
+
+        const invalidRow = rows.find((r) => String(r.TEMPLATE_ID).trim() !== EXCEL_TEMPLATE_ID);
+        if (invalidRow) {
+          showToast("รหัสเทมเพลต (TEMPLATE_ID) ในไฟล์ไม่ตรงกับของเกมนี้ กรุณาใช้ไฟล์ที่ Export จากเกมเท่านั้น", "error");
+          return;
+        }
+
+        const importedWords = rows
+          .map((r) => String(r.WORD || "").trim())
+          .filter((w) => w.length > 0);
+
+        if (importedWords.length === 0) {
+          showToast("ไม่พบคำศัพท์ในไฟล์ที่อัปโหลด", "warning");
+          return;
+        }
+
+        const existing = state.roomData?.wordBank || [];
+        const merged = Array.from(new Set([...existing, ...importedWords]));
+        const addedCount = merged.length - existing.length;
+
+        await dbUpdateRoom(state.roomCode, { wordBank: merged });
+        showToast(`นำเข้าคำศัพท์สำเร็จ! เพิ่มคำใหม่ ${addedCount} คำ (รวม ${merged.length} คำ)`, "success");
+        openWordBankModal();
+      } catch (err) {
+        console.error(err);
+        showToast("ไม่สามารถอ่านไฟล์ Excel ได้ กรุณาตรวจสอบไฟล์อีกครั้ง", "error");
+      }
+    }
+
+    // =========================================================================
+    // 6. GAME ENGINE LOGIC (Admin Actions & Player Actions)
+    // =========================================================================
+    async function createRoom() {
+      const cleanTeams = state.setupTeams.map((t) => t.trim()).filter(Boolean);
+      if (cleanTeams.length < 2) {
+        showToast("ต้องมีอย่างน้อย 2 ทีม", "warning");
+        return;
+      }
+
+      const code = generateRoomCode();
+      const teamsObj = {};
+      cleanTeams.forEach((name, idx) => {
+        const id = "team_" + (idx + 1);
+        teamsObj[id] = { id, name, eliminated: false };
+      });
+
+      const initialRoom = {
+        code,
+        hostUid: currentUid,
+        status: "lobby", // 'lobby' | 'matchmaking' | 'voting' | 'playing' | 'round_over' | 'tournament_over'
+        turnSeconds: 60,
+        teams: teamsObj,
+        players: {},
+        wordBank: [...DEFAULT_THAI_WORDS],
+        match: null,
+        createdAt: Date.now()
+      };
+
+      try {
+        await dbSetRoom(code, initialRoom);
+        state.role = "admin";
+        state.roomCode = code;
+        state.view = "admin-room";
+        subscribeToCurrentRoom();
+        showToast(`สร้างห้อง ${code} เรียบร้อยแล้ว!`, "success");
+      } catch (err) {
+        console.error(err);
+        showToast("สร้างห้องไม่สำเร็จ: " + err.message, "error");
+      }
+    }
+
+    function subscribeToCurrentRoom() {
+      dbSubscribeRoom(state.roomCode, (data) => {
+        if (!data) {
+          showToast("ห้องนี้ถูกปิดหรือไม่มีอยู่ในระบบแล้ว", "error");
+          return;
+        }
+        state.roomData = data;
+        renderApp();
+        ensureTimerLoop();
+      });
+    }
+
+    async function startRandomMatchmaking() {
+      const room = state.roomData;
+      const activeTeams = Object.values(room.teams || {}).filter((t) => !t.eliminated);
+      if (activeTeams.length < 2) {
+        showToast("ต้องมีทีมที่ยังไม่ตกรอบอย่างน้อย 2 ทีม", "warning");
+        return;
+      }
+
+      const picked = shuffleArray(activeTeams).slice(0, 2);
+      const matchObj = {
+        blueTeamId: picked[0].id,
+        redTeamId: picked[1].id,
+        votes: {},
+        spies: { blue: null, red: null },
+        board: [],
+        turn: "blue",
+        phase: "hint",
+        phaseEndTime: 0,
+        hint: { word: "", count: 1 },
+        guessesLeft: 0,
+        activeGuesserId: null,
+        lastGuesserId: null,
+        winnerSide: null,
+        winReason: ""
+      };
+
+      await dbUpdateRoom(state.roomCode, {
+        status: "matchmaking",
+        match: matchObj
+      });
+    }
+
+    async function startSpyVoting() {
+      const room = state.roomData;
+      if (!room?.match) return;
+      await dbUpdateRoom(state.roomCode, {
+        status: "voting",
+        "match.votes": {}
+      });
+    }
+
+    async function returnToLobby() {
+      if (!state.roomCode) return;
+      await dbUpdateRoom(state.roomCode, {
+        status: "lobby",
+        match: null
+      });
+      showToast("กลับสู่หน้าตั้งค่าห้องแล้ว", "info");
+    }
+
+    async function castSpyVote(candidatePlayerId) {
+      if (!state.roomCode || !state.playerId) return;
+      await dbUpdateRoom(state.roomCode, {
+        [`match.votes.${state.playerId}`]: candidatePlayerId
+      });
+      showToast("บันทึกการโหวต Spy แล้ว", "success");
+    }
+
+    function pickHighestVotedSpy(teamId, players, votes) {
+      const members = Object.values(players || {}).filter((p) => p.teamId === teamId && !p.isViewer);
+      if (members.length === 0) return null;
+
+      const tally = {};
+      members.forEach((m) => (tally[m.id] = 0));
+      Object.values(votes || {}).forEach((votedId) => {
+        if (votedId in tally) tally[votedId] += 1;
+      });
+
+      let maxVotes = -1;
+      let topCandidates = [];
+      for (const m of members) {
+        const c = tally[m.id];
+        if (c > maxVotes) {
+          maxVotes = c;
+          topCandidates = [m.id];
+        } else if (c === maxVotes) {
+          topCandidates.push(m.id);
+        }
+      }
+      return topCandidates[Math.floor(Math.random() * topCandidates.length)];
+    }
+
+    function pickRandomGuesser(teamId, spyId, players, excludePlayerId = null) {
+      const allMembers = Object.values(players || {}).filter((p) => p.teamId === teamId && !p.isViewer);
+      const operatives = allMembers.filter((p) => p.id !== spyId);
+      const pool = operatives.length > 0 ? operatives : allMembers;
+      if (pool.length === 0) return null;
+      if (pool.length === 1) return pool[0].id;
+
+      const filtered = excludePlayerId ? pool.filter((p) => p.id !== excludePlayerId) : pool;
+      const finalPool = filtered.length > 0 ? filtered : pool;
+      return finalPool[Math.floor(Math.random() * finalPool.length)].id;
+    }
+
+    async function launchMatchPlay() {
+      const room = state.roomData;
+      const match = room?.match;
+      if (!match) return;
+
+      const blueSpy = pickHighestVotedSpy(match.blueTeamId, room.players, match.votes);
+      const redSpy = pickHighestVotedSpy(match.redTeamId, room.players, match.votes);
+
+      // Build 25-word board
+      let pool = [...(room.wordBank || [])];
+      if (pool.length < 25) {
+        pool = Array.from(new Set([...pool, ...DEFAULT_THAI_WORDS]));
+      }
+      const selectedWords = shuffleArray(pool).slice(0, 25);
+
+      const startingSide = Math.random() < 0.5 ? "blue" : "red";
+      const secondSide = startingSide === "blue" ? "red" : "blue";
+
+      // 9 starting side, 8 second side, 7 neutral, 1 bomb
+      const colors = shuffleArray([
+        ...Array(9).fill(startingSide),
+        ...Array(8).fill(secondSide),
+        ...Array(7).fill("neutral"),
+        "bomb"
+      ]);
+
+      const board = selectedWords.map((word, i) => ({
+        index: i,
+        word,
+        color: colors[i],
+        revealed: false
+      }));
+
+      state.spyHintWord = "";
+      state.spyHintCount = 1;
+
+      const updatedMatch = {
+        ...match,
+        spies: { blue: blueSpy, red: redSpy },
+        board,
+        turn: startingSide,
+        phase: "hint",
+        phaseEndTime: Date.now() + 60 * 1000, // 60 seconds for Spy Hint
+        hint: { word: "", count: 1 },
+        guessesLeft: 0,
+        activeGuesserId: null,
+        lastGuesserId: null,
+        winnerSide: null,
+        winReason: ""
+      };
+
+      await dbUpdateRoom(state.roomCode, {
+        status: "playing",
+        match: updatedMatch
+      });
+    }
+
+    async function confirmSpyHint(word, count) {
+      const room = state.roomData;
+      const match = room?.match;
+      if (!match || room.status !== "playing" || match.phase !== "hint") return;
+
+      const cleanWord = String(word || "").trim() || "จำนวนที่คำใบ้สื่อคือ";
+      const cleanCount = Math.max(1, Math.min(9, parseInt(count, 10) || 1));
+
+      const activeTeamId = match.turn === "blue" ? match.blueTeamId : match.redTeamId;
+      const activeSpyId = match.spies?.[match.turn];
+      const guesserId = pickRandomGuesser(activeTeamId, activeSpyId, room.players, null);
+      const turnSec = Math.max(15, parseInt(room.turnSeconds, 10) || 60);
+
+      await dbUpdateRoom(state.roomCode, {
+        "match.phase": "guess",
+        "match.hint": { word: cleanWord, count: cleanCount },
+        "match.guessesLeft": cleanCount + 1,
+        "match.activeGuesserId": guesserId,
+        "match.lastGuesserId": guesserId,
+        "match.phaseEndTime": Date.now() + turnSec * 1000
+      });
+    }
+
+    async function switchTurnToOpponent() {
+      const room = state.roomData;
+      const match = room?.match;
+      if (!match || room.status !== "playing") return;
+
+      const nextSide = match.turn === "blue" ? "red" : "blue";
+      state.spyHintWord = "";
+      state.spyHintCount = 1;
+
+      await dbUpdateRoom(state.roomCode, {
+        "match.turn": nextSide,
+        "match.phase": "hint",
+        "match.phaseEndTime": Date.now() + 60 * 1000,
+        "match.hint": { word: "", count: 1 },
+        "match.guessesLeft": 0,
+        "match.activeGuesserId": null,
+        "match.lastGuesserId": null
+      });
+    }
+
+    async function finishRoundWithWinner(winnerSide, reason) {
+      const room = state.roomData;
+      const match = room?.match;
+      if (!match) return;
+
+      const loserSide = winnerSide === "blue" ? "red" : "blue";
+      const loserTeamId = loserSide === "blue" ? match.blueTeamId : match.redTeamId;
+
+      const updatedTeams = { ...(room.teams || {}) };
+      if (updatedTeams[loserTeamId]) {
+        updatedTeams[loserTeamId] = { ...updatedTeams[loserTeamId], eliminated: true };
+      }
+
+      const updatedPlayers = { ...(room.players || {}) };
+      Object.keys(updatedPlayers).forEach((pid) => {
+        if (updatedPlayers[pid].teamId === loserTeamId) {
+          updatedPlayers[pid] = { ...updatedPlayers[pid], isViewer: true };
+        }
+      });
+
+      const remainingTeams = Object.values(updatedTeams).filter((t) => !t.eliminated);
+      const nextStatus = remainingTeams.length <= 1 ? "tournament_over" : "round_over";
+
+      await dbUpdateRoom(state.roomCode, {
+        status: nextStatus,
+        teams: updatedTeams,
+        players: updatedPlayers,
+        "match.winnerSide": winnerSide,
+        "match.winReason": reason,
+        "match.phaseEndTime": 0
+      });
+    }
+
+    async function handleCardClick(cardIndex) {
+      const room = state.roomData;
+      const match = room?.match;
+      if (!match || room.status !== "playing" || match.phase !== "guess") return;
+      if (state.role !== "player" || state.playerId !== match.activeGuesserId) return;
+
+      const board = [...(match.board || [])];
+      const card = board[cardIndex];
+      if (!card || card.revealed) return;
+
+      board[cardIndex] = { ...card, revealed: true };
+
+      const currentSide = match.turn;
+      const opponentSide = currentSide === "blue" ? "red" : "blue";
+
+      // Check Bomb
+      if (card.color === "bomb") {
+        await dbUpdateRoom(state.roomCode, { "match.board": board });
+        await finishRoundWithWinner(opponentSide, "อีกฝ่ายเปิดโดนการ์ดระเบิด! 💣");
+        return;
+      }
+
+      // Check if either team finished all cards
+      const blueLeft = board.filter((c) => c.color === "blue" && !c.revealed).length;
+      const redLeft = board.filter((c) => c.color === "red" && !c.revealed).length;
+
+      if (blueLeft === 0) {
+        await dbUpdateRoom(state.roomCode, { "match.board": board });
+        await finishRoundWithWinner("blue", "เปิดป้ายสีของทีมครบทุกคำแล้ว!");
+        return;
+      }
+      if (redLeft === 0) {
+        await dbUpdateRoom(state.roomCode, { "match.board": board });
+        await finishRoundWithWinner("red", "เปิดป้ายสีของทีมครบทุกคำแล้ว!");
+        return;
+      }
+
+      // If guessed own team color -> continue turn with another random operative (if guesses left)
+      if (card.color === currentSide) {
+        const nextGuessesLeft = Math.max(0, (match.guessesLeft || 1) - 1);
+        if (nextGuessesLeft <= 0) {
+          await dbUpdateRoom(state.roomCode, { "match.board": board });
+          await switchTurnToOpponent();
+        } else {
+          const activeTeamId = currentSide === "blue" ? match.blueTeamId : match.redTeamId;
+          const activeSpyId = match.spies?.[currentSide];
+          const nextGuesser = pickRandomGuesser(activeTeamId, activeSpyId, room.players, match.activeGuesserId);
+          await dbUpdateRoom(state.roomCode, {
+            "match.board": board,
+            "match.guessesLeft": nextGuessesLeft,
+            "match.activeGuesserId": nextGuesser,
+            "match.lastGuesserId": nextGuesser
+          });
+        }
+      } else {
+        // Guessed neutral or opponent -> immediately end turn
+        await dbUpdateRoom(state.roomCode, { "match.board": board });
+        await switchTurnToOpponent();
+      }
+    }
+
+    async function resetTournamentToLobby() {
+      const room = state.roomData;
+      if (!room) return;
+      const resetTeams = {};
+      Object.values(room.teams || {}).forEach((t) => {
+        resetTeams[t.id] = { ...t, eliminated: false };
+      });
+      const resetPlayers = {};
+      Object.values(room.players || {}).forEach((p) => {
+        resetPlayers[p.id] = { ...p, isViewer: false, ready: false };
+      });
+      await dbUpdateRoom(state.roomCode, {
+        status: "lobby",
+        teams: resetTeams,
+        players: resetPlayers,
+        match: null
+      });
+      showToast("รีเซ็ตทัวร์นาเมนต์กลับสู่หน้า Lobby แล้ว", "success");
+    }
+
+    // =========================================================================
+    // 7. PLAYER JOIN, TEAM PICK, READY & RECONNECT LOGIC
+    // =========================================================================
+    function getSavedPlayerSession(roomCode) {
+      try {
+        const raw = safeStorageGet(SESSION_STORAGE_KEY);
+        if (!raw) return null;
+        const parsed = JSON.parse(raw);
+        if (parsed && parsed.roomCode === roomCode) return parsed;
+      } catch {}
+      return null;
+    }
+
+    function savePlayerSession(roomCode, playerId, playerName) {
+      safeStorageSet(SESSION_STORAGE_KEY, JSON.stringify({ roomCode, playerId, playerName }));
+    }
+
+    async function handlePlayerCheckRoomCode(rawCode) {
+      const code = String(rawCode || "").trim().toUpperCase();
+      if (code.length < 4) {
+        showToast("กรุณากรอกรหัสห้อง 4 หลัก", "warning");
+        return;
+      }
+
+      try {
+        const room = await dbGetRoom(code);
+        if (!room) {
+          showToast(`ไม่พบห้องรหัส "${code}" ในระบบ`, "error");
+          return;
+        }
+
+        state.pendingRoomCode = code;
+        const saved = getSavedPlayerSession(code);
+
+        if (saved && room.players && room.players[saved.playerId]) {
+          // Ask reconnect confirmation
+          openReconnectModal(code, saved.playerId, room.players[saved.playerId].name, room.status);
+          return;
+        }
+
+        if (room.status !== "lobby") {
+          showToast("เกมในห้องนี้เริ่มไปแล้ว ผู้เล่นใหม่ต้องรอให้เกมจบก่อนจึงจะเข้าได้", "warning");
+          return;
+        }
+
+        state.view = "player-join-name";
+        renderApp();
+      } catch (err) {
+        console.error(err);
+        showToast("ไม่สามารถค้นหาห้องได้: " + err.message, "error");
+      }
+    }
+
+    function openReconnectModal(code, playerId, savedName, roomStatus) {
+      openModal(`
+        <div class="bg-slate-900 border-2 border-sky-400 rounded-3xl p-6 max-w-md w-full text-center shadow-2xl">
+          <div class="text-4xl mb-2">🔄</div>
+          <h3 class="text-2xl font-black text-white">พบข้อมูลผู้เล่นเดิมในห้อง ${escapeHtml(code)}</h3>
+          <p class="text-sky-200 mt-2">คุณใช่ผู้เล่นชื่อ <span class="text-amber-300 font-black text-lg">"${escapeHtml(savedName)}"</span> ใช่ไหม?</p>
+          <div class="grid grid-cols-2 gap-3 mt-6">
+            <button id="btn-reconn-yes" class="btn-game py-3 rounded-2xl bg-gradient-to-b from-emerald-400 to-emerald-600 text-slate-950 font-black text-lg shadow-[0_4px_0_#065f46]">
+              ใช่, เข้าเลย
+            </button>
+            <button id="btn-reconn-no" class="btn-game py-3 rounded-2xl bg-slate-700 hover:bg-slate-600 text-white font-bold text-lg shadow-[0_4px_0_#334155]">
+              ไม่ใช่
+            </button>
+          </div>
+        </div>
+      `);
+
+      document.getElementById("btn-reconn-yes").onclick = () => {
+        closeModal();
+        state.role = "player";
+        state.roomCode = code;
+        state.playerId = playerId;
+        state.playerName = savedName;
+        state.view = "player-room";
+        subscribeToCurrentRoom();
+        showToast(`ยินดีต้อนรับกลับ, ${savedName}!`, "success");
+      };
+
+      document.getElementById("btn-reconn-no").onclick = () => {
+        closeModal();
+        safeStorageRemove(SESSION_STORAGE_KEY);
+        if (roomStatus !== "lobby") {
+          showToast("เกมในห้องนี้กำลังดำเนินอยู่ ไม่สามารถเข้าด้วยชื่อใหม่ได้ ต้องรอให้เกมจบก่อน", "error");
+          return;
+        }
+        state.view = "player-join-name";
+        renderApp();
+      };
+    }
+
+    async function handlePlayerRegisterName(rawName) {
+      const name = String(rawName || "").trim();
+      if (!name) {
+        showToast("กรุณากรอกชื่อผู้เล่น", "warning");
+        return;
+      }
+
+      const code = state.pendingRoomCode;
+      try {
+        const room = await dbGetRoom(code);
+        if (!room) {
+          showToast("ไม่พบห้องนี้แล้ว", "error");
+          return;
+        }
+        if (room.status !== "lobby") {
+          showToast("เกมในห้องนี้เริ่มไปแล้ว ต้องรอให้เกมจบก่อนจึงจะเข้าได้", "error");
+          return;
+        }
+
+        const pid = "p_" + currentUid.slice(0, 6) + "_" + Math.random().toString(36).slice(2, 6);
+        const playerObj = {
+          id: pid,
+          uid: currentUid,
+          name,
+          teamId: null,
+          ready: false,
+          isViewer: false,
+          joinedAt: Date.now()
+        };
+
+        await dbUpdateRoom(code, {
+          [`players.${pid}`]: playerObj
+        });
+
+        savePlayerSession(code, pid, name);
+        state.role = "player";
+        state.roomCode = code;
+        state.playerId = pid;
+        state.playerName = name;
+        state.view = "player-room";
+        subscribeToCurrentRoom();
+        showToast(`เข้าห้อง ${code} สำเร็จ! กรุณาเลือกทีมของคุณ`, "success");
+      } catch (err) {
+        console.error(err);
+        showToast("เข้าห้องไม่สำเร็จ: " + err.message, "error");
+      }
+    }
+
+    async function playerSelectTeam(teamId) {
+      if (!state.roomCode || !state.playerId) return;
+      await dbUpdateRoom(state.roomCode, {
+        [`players.${state.playerId}.teamId`]: teamId,
+        [`players.${state.playerId}.ready`]: false
+      });
+    }
+
+    async function playerToggleReady() {
+      const me = state.roomData?.players?.[state.playerId];
+      if (!me || !me.teamId) return;
+      await dbUpdateRoom(state.roomCode, {
+        [`players.${state.playerId}.ready`]: !me.ready
+      });
+    }
+
+    // =========================================================================
+    // 8. LIVE COUNTDOWN TIMER LOOP (Updates DOM smoothly & triggers auto-actions)
+    // =========================================================================
+    function ensureTimerLoop() {
+      if (state.timerInterval) return;
+      state.timerInterval = setInterval(() => {
+        const room = state.roomData;
+        const match = room?.match;
+        if (!room || room.status !== "playing" || !match || !match.phaseEndTime) return;
+
+        const remainingMs = match.phaseEndTime - Date.now();
+        const remainingSec = Math.max(0, Math.ceil(remainingMs / 1000));
+
+        const timerEl = document.getElementById("live-timer-val");
+        if (timerEl) {
+          timerEl.textContent = `${remainingSec}s`;
+          if (remainingSec <= 10) {
+            timerEl.classList.add("text-rose-400", "animate-pulse");
+          } else {
+            timerEl.classList.remove("text-rose-400", "animate-pulse");
+          }
+        }
+
+        // Auto-action on timeout (handled by Admin or active Spy to prevent duplicate triggers)
+        if (remainingMs <= 0) {
+          const actionKey = `${match.turn}_${match.phase}_${match.phaseEndTime}`;
+          if (state.lastTimerAutoActionKey === actionKey) return;
+
+          const activeSpyId = match.spies?.[match.turn];
+          const isActiveSpy = state.role === "player" && state.playerId === activeSpyId;
+          const isAdmin = state.role === "admin";
+
+          if (match.phase === "hint" && (isActiveSpy || isAdmin)) {
+            state.lastTimerAutoActionKey = actionKey;
+            const wordToUse = isActiveSpy ? state.spyHintWord : "";
+            const countToUse = isActiveSpy ? state.spyHintCount : 1;
+            confirmSpyHint(wordToUse, countToUse);
+          } else if (match.phase === "guess" && isAdmin) {
+            state.lastTimerAutoActionKey = actionKey;
+            switchTurnToOpponent();
+          }
+        }
+      }, 250);
+    }
+
+    // =========================================================================
+    // 9. MODALS: WORD BANK MANAGER & FIREBASE CONFIG
+    // =========================================================================
+    function openWordBankModal() {
+      const words = state.roomData?.wordBank || [];
+      openModal(`
+        <div class="bg-slate-900 border-2 border-sky-400 rounded-3xl p-5 sm:p-6 max-w-2xl w-full max-h-[90vh] flex flex-col shadow-2xl">
+          <div class="flex items-center justify-between pb-3 border-b border-slate-700">
+            <div>
+              <h3 class="text-xl font-black text-white">จัดการคำศัพท์ (${words.length} คำ)</h3>
+              <p class="text-xs text-sky-300">เพิ่ม/ลบคำ หรือ Export / Import ไฟล์ Excel (.xlsx)</p>
+            </div>
+            <button id="btn-close-wb" class="w-9 h-9 rounded-full bg-slate-800 hover:bg-slate-700 text-white font-bold">✕</button>
+          </div>
+
+          <!-- Add Word Input -->
+          <div class="flex gap-2 mt-4">
+            <input id="inp-new-word" type="text" placeholder="พิมพ์คำศัพท์ใหม่..." class="flex-1 px-4 py-2.5 rounded-xl bg-slate-950 border border-slate-600 text-white font-semibold focus:outline-none focus:border-sky-400" />
+            <button id="btn-add-word" class="btn-game px-5 py-2.5 rounded-xl bg-emerald-500 hover:bg-emerald-400 text-slate-950 font-black">
+              + เพิ่มคำ
+            </button>
+          </div>
+
+          <!-- Excel Actions -->
+          <div class="grid grid-cols-1 sm:grid-cols-2 gap-2 mt-3">
+            <button id="btn-export-xlsx" class="btn-game py-2.5 px-4 rounded-xl bg-sky-600 hover:bg-sky-500 text-white font-bold text-sm flex items-center justify-center gap-2">
+              📥 Export เป็น Excel (.xlsx)
+            </button>
+            <label class="btn-game py-2.5 px-4 rounded-xl bg-amber-500 hover:bg-amber-400 text-slate-950 font-black text-sm flex items-center justify-center gap-2 cursor-pointer">
+              📤 Import จาก Excel (.xlsx)
+              <input id="inp-import-xlsx" type="file" accept=".xlsx,.xls" class="hidden" />
+            </label>
+          </div>
+
+          <!-- Word Chips List -->
+          <div class="flex-1 overflow-y-auto mt-4 pr-1 flex flex-wrap gap-2 content-start">
+            ${words.map((w, idx) => `
+              <span class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-slate-800 border border-slate-600 text-sm font-semibold text-white">
+                ${escapeHtml(w)}
+                <button data-del-idx="${idx}" class="text-rose-400 hover:text-rose-300 font-black ml-1">×</button>
+              </span>
+            `).join("")}
+          </div>
+        </div>
+      `);
+
+      document.getElementById("btn-close-wb").onclick = closeModal;
+      document.getElementById("btn-export-xlsx").onclick = exportWordsToExcel;
+      document.getElementById("inp-import-xlsx").onchange = (e) => {
+        if (e.target.files?.[0]) handleImportExcelFile(e.target.files[0]);
+      };
+
+      const addWordAction = async () => {
+        const inp = document.getElementById("inp-new-word");
+        const val = inp.value.trim();
+        if (!val) return;
+        const current = state.roomData?.wordBank || [];
+        if (current.includes(val)) {
+          showToast("มีคำนี้อยู่แล้ว", "warning");
+          return;
+        }
+        await dbUpdateRoom(state.roomCode, { wordBank: [val, ...current] });
+        openWordBankModal();
+      };
+
+      document.getElementById("btn-add-word").onclick = addWordAction;
+      document.getElementById("inp-new-word").onkeydown = (e) => {
+        if (e.key === "Enter") addWordAction();
+      };
+
+      document.querySelectorAll("[data-del-idx]").forEach((btn) => {
+        btn.onclick = async () => {
+          const idx = parseInt(btn.getAttribute("data-del-idx"), 10);
+          const next = (state.roomData?.wordBank || []).filter((_, i) => i !== idx);
+          await dbUpdateRoom(state.roomCode, { wordBank: next });
+          openWordBankModal();
+        };
+      });
+    }
+
+    function openFirebaseConfigModal() {
+      const currentCfg = safeStorageGet(CUSTOM_FB_STORAGE_KEY) || "";
+      openModal(`
+        <div class="bg-slate-900 border-2 border-sky-400 rounded-3xl p-6 max-w-lg w-full shadow-2xl">
+          <div class="flex items-center justify-between mb-3">
+            <h3 class="text-xl font-black text-white">ตั้งค่า Firebase Config</h3>
+            <button id="btn-close-fb" class="w-8 h-8 rounded-full bg-slate-800 text-white font-bold">✕</button>
+          </div>
+          <p class="text-xs text-sky-200 mb-3">
+            วาง JSON ของ Firebase Config (รองรับทั้ง Realtime Database ที่มี <code>databaseURL</code> และ Firestore) หากเว้นว่างจะใช้ฐานข้อมูลเริ่มต้น
+          </p>
+          <textarea id="txt-fb-cfg" rows="7" placeholder='{"apiKey": "...", "authDomain": "...", "databaseURL": "...", "projectId": "..."}' class="w-full p-3 rounded-xl bg-slate-950 border border-slate-700 text-xs font-mono text-emerald-300 focus:outline-none focus:border-sky-400">${escapeHtml(currentCfg)}</textarea>
+          <div class="flex gap-2 mt-4">
+            <button id="btn-save-fb" class="btn-game flex-1 py-2.5 rounded-xl bg-emerald-500 text-slate-950 font-black">บันทึกและเชื่อมต่อใหม่</button>
+            <button id="btn-reset-fb" class="btn-game px-4 py-2.5 rounded-xl bg-rose-600 text-white font-bold">ล้างค่า</button>
+          </div>
+        </div>
+      `);
+
+      document.getElementById("btn-close-fb").onclick = closeModal;
+      document.getElementById("btn-save-fb").onclick = async () => {
+        const val = document.getElementById("txt-fb-cfg").value.trim();
+        if (val) {
+          try {
+            JSON.parse(val);
+            safeStorageSet(CUSTOM_FB_STORAGE_KEY, val);
+          } catch {
+            showToast("รูปแบบ JSON ไม่ถูกต้อง", "error");
+            return;
+          }
+        } else {
+          safeStorageRemove(CUSTOM_FB_STORAGE_KEY);
+        }
+        closeModal();
+        await initFirebase();
+        showToast("อัปเดตการเชื่อมต่อ Firebase แล้ว", "success");
+      };
+      document.getElementById("btn-reset-fb").onclick = async () => {
+        safeStorageRemove(CUSTOM_FB_STORAGE_KEY);
+        closeModal();
+        await initFirebase();
+        showToast("รีเซ็ตเป็นค่าเริ่มต้นแล้ว", "info");
+      };
+    }
+
+    // =========================================================================
+    // 10. UI RENDERING ROUTER & SCREENS
+    // =========================================================================
+    function renderApp() {
+      const app = document.getElementById("app");
+      if (!app) return;
+
+      switch (state.view) {
+        case "landing":
+          renderLanding(app);
+          break;
+        case "admin-setup":
+          renderAdminSetup(app);
+          break;
+        case "admin-room":
+          renderAdminRoomRouter(app);
+          break;
+        case "player-join-code":
+          renderPlayerJoinCode(app);
+          break;
+        case "player-join-name":
+          renderPlayerJoinName(app);
+          break;
+        case "player-room":
+          renderPlayerRoomRouter(app);
+          break;
+        default:
+          renderLanding(app);
+      }
+    }
+
+    // --- 10.1 LANDING SCREEN ---
+    function renderLanding(app) {
+      app.innerHTML = `
+        <div class="relative flex-1 flex flex-col items-center justify-center p-6">
+          <!-- Firebase Config Gear Button -->
+          <button id="btn-fb-gear" title="ตั้งค่า Firebase" class="absolute top-4 right-4 p-2.5 rounded-full bg-slate-900/70 hover:bg-slate-800 border border-white/20 text-sky-200 transition">
+            ${SVG_ICONS.gear}
+          </button>
+
+          <div class="max-w-md w-full text-center flex flex-col items-center">
+            <div class="inline-block px-4 py-1 rounded-full bg-amber-400/20 border border-amber-300/40 text-amber-200 text-xs font-bold tracking-widest uppercase mb-3">
+              PARTY WORD GAME • MULTIPLAYER
+            </div>
+            <h1 class="text-5xl sm:text-6xl font-black tracking-tight text-white drop-shadow-[0_5px_0_rgba(0,0,0,0.4)]">
+              CODE<span class="text-amber-300">NAMES</span>
+            </h1>
+            <p class="text-sky-100 mt-2 mb-10 text-sm sm:text-base">Create by Prakaipet Pankaew</p>
+
+            <!-- BIG JOIN BUTTON (Players) -->
+            <button id="btn-landing-join" class="btn-game w-full py-6 rounded-3xl bg-gradient-to-b from-amber-300 via-amber-400 to-amber-500 hover:brightness-105 text-slate-950 font-black text-3xl sm:text-4xl tracking-wide shadow-[0_8px_0_#b45309,0_14px_28px_rgba(0,0,0,0.4)] border-4 border-amber-100">
+              JOIN เข้าห้อง
+            </button>
+
+            <!-- SMALL CREATE ROOM BUTTON (Admin / TV / PC) -->
+            <button id="btn-landing-create" class="btn-game mt-6 px-5 py-2.5 rounded-xl bg-slate-900/75 hover:bg-slate-800 border border-white/25 text-sky-200 text-sm font-bold shadow-md">
+              + สร้างห้อง (สำหรับ Admin / จอหลัก)
+            </button>
+
+            <div class="mt-8 text-xs text-sky-200/70">
+              Status: <span class="font-bold uppercase text-emerald-300">${dbMode}</span>
+              ${fbDb ? "• เชื่อมต่อสำเร็จ" : "• ยังไม่ได้เชื่อมต่อ"}
+            </div>
+          </div>
+        </div>
+      `;
+
+      document.getElementById("btn-fb-gear").onclick = openFirebaseConfigModal;
+      document.getElementById("btn-landing-join").onclick = () => {
+        state.view = "player-join-code";
+        renderApp();
+      };
+      document.getElementById("btn-landing-create").onclick = () => {
+        state.view = "admin-setup";
+        renderApp();
+      };
+    }
+
+    // --- 10.2 ADMIN TEAM SETUP SCREEN ---
+    function renderAdminSetup(app) {
+      app.innerHTML = `
+        <header class="bg-white text-slate-900 shadow-lg px-6 py-3 flex items-center justify-between">
+          <h1 class="text-xl font-black">สร้างห้องใหม่ — กำหนดรายชื่อทีม</h1>
+          <button id="btn-setup-back" class="px-4 py-1.5 rounded-xl bg-slate-200 hover:bg-slate-300 font-bold text-sm">← กลับหน้าหลัก</button>
+        </header>
+
+        <main class="flex-1 flex items-center justify-center p-4 sm:p-6">
+          <div class="bg-slate-900/85 border-2 border-white/20 rounded-3xl p-6 max-w-lg w-full shadow-2xl">
+            <div class="flex items-center justify-between mb-4">
+              <div>
+                <h2 class="text-xl font-black text-white">จำนวนทีมทั้งหมด (${state.setupTeams.length} ทีม)</h2>
+                <p class="text-xs text-sky-300">เพิ่มหรือลดจำนวนทีมและตั้งชื่อแต่ละทีมได้เลย</p>
+              </div>
+              <div class="flex items-center gap-2">
+                <button id="btn-team-minus" class="btn-game w-10 h-10 rounded-xl bg-rose-500 text-white font-black text-xl shadow-[0_3px_0_#9f1239]">−</button>
+                <button id="btn-team-plus" class="btn-game w-10 h-10 rounded-xl bg-emerald-500 text-slate-950 font-black text-xl shadow-[0_3px_0_#065f46]">+</button>
+              </div>
+            </div>
+
+            <div id="setup-teams-list" class="space-y-3 max-h-72 overflow-y-auto pr-1">
+              ${state.setupTeams.map((name, idx) => `
+                <div class="flex items-center gap-3">
+                  <span class="w-8 h-8 rounded-full bg-sky-500/30 border border-sky-400 flex items-center justify-center font-black text-sm text-sky-200">${idx + 1}</span>
+                  <input data-team-idx="${idx}" type="text" value="${escapeHtml(name)}" placeholder="ชื่อทีมที่ ${idx + 1}" class="flex-1 px-4 py-2.5 rounded-xl bg-slate-950 border border-slate-600 text-white font-bold focus:outline-none focus:border-amber-400" />
+                </div>
+              `).join("")}
+            </div>
+
+            <button id="btn-confirm-create" class="btn-game w-full mt-6 py-4 rounded-2xl bg-gradient-to-b from-emerald-400 to-emerald-600 text-slate-950 font-black text-xl shadow-[0_5px_0_#065f46]">
+              ยืนยันและสร้างห้อง ▶
+            </button>
+          </div>
+        </main>
+      `;
+
+      document.getElementById("btn-setup-back").onclick = () => {
+        state.view = "landing";
+        renderApp();
+      };
+
+      document.querySelectorAll("[data-team-idx]").forEach((inp) => {
+        inp.oninput = (e) => {
+          const i = parseInt(inp.getAttribute("data-team-idx"), 10);
+          state.setupTeams[i] = e.target.value;
+        };
+      });
+
+      document.getElementById("btn-team-minus").onclick = () => {
+        if (state.setupTeams.length <= 2) {
+          showToast("ต้องมีอย่างน้อย 2 ทีม", "warning");
+          return;
+        }
+        state.setupTeams.pop();
+        renderApp();
+      };
+
+      document.getElementById("btn-team-plus").onclick = () => {
+        if (state.setupTeams.length >= 12) {
+          showToast("สร้างได้สูงสุด 12 ทีม", "warning");
+          return;
+        }
+        state.setupTeams.push(`ทีมที่ ${state.setupTeams.length + 1}`);
+        renderApp();
+      };
+
+      document.getElementById("btn-confirm-create").onclick = createRoom;
+    }
+
+    // --- 10.3 ADMIN ROOM ROUTER ---
+    function renderAdminRoomRouter(app) {
+      const room = state.roomData;
+      if (!room) return;
+
+      if (room.status === "lobby") {
+        renderAdminLobby(app, room);
+      } else if (room.status === "matchmaking") {
+        renderAdminMatchmaking(app, room);
+      } else if (room.status === "voting") {
+        renderAdminVoting(app, room);
+      } else if (room.status === "playing") {
+        renderGameBoard(app, room, true);
+      } else if (room.status === "round_over" || room.status === "tournament_over") {
+        renderRoundOverScreen(app, room, true);
+      }
+    }
+
+    function renderAdminLobby(app, room) {
+      const teams = Object.values(room.teams || {});
+      const players = Object.values(room.players || {});
+      const unassigned = players.filter((p) => !p.teamId);
+
+      app.innerHTML = `
+        <header class="bg-white text-slate-900 shadow-lg px-4 sm:px-6 py-3 flex flex-wrap items-center justify-between gap-3">
+          <div class="flex items-center gap-3">
+            <span class="text-xl font-black text-slate-900">CODENAMES <span class="text-sky-600">ADMIN</span></span>
+            <span class="px-4 py-1 rounded-xl bg-amber-400 text-slate-950 font-black text-xl tracking-widest shadow">
+              รหัสห้อง: ${escapeHtml(room.code)}
+            </span>
+          </div>
+          <div class="flex items-center gap-2">
+            <button id="btn-open-wb" class="btn-game px-4 py-2 rounded-xl bg-sky-600 hover:bg-sky-500 text-white font-bold text-sm shadow-[0_3px_0_#0369a1]">
+              📝 Edit คำศัพท์ (${(room.wordBank || []).length})
+            </button>
+          </div>
+        </header>
+
+        <main class="flex-1 max-w-7xl w-full mx-auto p-4 sm:p-6 flex flex-col gap-6">
+          <!-- Admin Settings Bar -->
+          <div class="bg-slate-900/80 border-2 border-white/20 rounded-2xl p-4 grid grid-cols-1 md:grid-cols-2 gap-4 items-end">
+            <div>
+              <label class="block text-xs font-bold text-sky-200 mb-1">เวลาต่อเทิร์นผู้เล่น (วินาที)</label>
+              <input id="inp-turn-sec" type="number" min="15" max="300" value="${room.turnSeconds || 60}" class="w-full px-3 py-2.5 rounded-xl bg-slate-950 border border-slate-600 text-white font-bold" />
+            </div>
+            <button id="btn-start-game" class="btn-game w-full py-3 rounded-xl bg-gradient-to-b from-emerald-400 to-emerald-600 hover:from-emerald-300 hover:to-emerald-500 text-slate-950 font-black text-xl shadow-[0_4px_0_#065f46]">
+              START เริ่มเกม ▶
+            </button>
+          </div>
+
+          <!-- Teams Grid -->
+          <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
+            ${teams.map((team) => {
+              const members = players.filter((p) => p.teamId === team.id);
+              return `
+                <div class="bg-slate-900/80 border-2 border-sky-400/40 rounded-2xl p-4 flex flex-col">
+                  <div class="flex items-center justify-between border-b border-white/10 pb-2 mb-3">
+                    <h3 class="text-lg font-black text-amber-300">${escapeHtml(team.name)}</h3>
+                    <span class="text-xs font-bold px-2.5 py-0.5 rounded-full bg-white/10 text-sky-200">${members.length} คน</span>
+                  </div>
+                  <div class="space-y-2 flex-1">
+                    ${members.length === 0 ? `<div class="text-xs text-slate-400 italic py-4 text-center">รอผู้เล่นเลือกทีมนี้...</div>` : members.map((m) => `
+                      <div class="flex items-center justify-between px-3 py-2 rounded-xl bg-slate-800 border ${m.ready ? "border-emerald-400" : "border-slate-700"}">
+                        <span class="font-bold text-white">${escapeHtml(m.name)}</span>
+                        <span class="text-xs font-black px-2 py-0.5 rounded-full ${m.ready ? "bg-emerald-500 text-slate-950" : "bg-slate-700 text-slate-300"}">
+                          ${m.ready ? "READY ✓" : "รอพร้อม..."}
+                        </span>
+                      </div>
+                    `).join("")}
+                  </div>
+                </div>
+              `;
+            }).join("")}
+          </div>
+
+          ${unassigned.length > 0 ? `
+            <div class="bg-slate-900/60 border border-white/15 rounded-2xl p-4">
+              <div class="text-xs font-bold text-sky-300 mb-2">ผู้เล่นที่ยังไม่เลือกทีม (${unassigned.length})</div>
+              <div class="flex flex-wrap gap-2">
+                ${unassigned.map((p) => `<span class="px-3 py-1 rounded-full bg-slate-800 text-sm font-semibold">${escapeHtml(p.name)}</span>`).join("")}
+              </div>
+            </div>
+          ` : ""}
+        </main>
+      `;
+
+      document.getElementById("btn-open-wb").onclick = openWordBankModal;
+      document.getElementById("inp-turn-sec").onchange = (e) => {
+        const val = Math.max(15, parseInt(e.target.value, 10) || 60);
+        dbUpdateRoom(room.code, { turnSeconds: val });
+      };
+      document.getElementById("btn-start-game").onclick = startRandomMatchmaking;
+    }
+
+    function renderAdminMatchmaking(app, room) {
+      const blueTeam = room.teams[room.match.blueTeamId];
+      const redTeam = room.teams[room.match.redTeamId];
+
+      app.innerHTML = `
+        <header class="bg-white text-slate-900 shadow-lg px-6 py-3 flex items-center justify-between">
+          <h1 class="text-xl font-black">สุ่มคู่แข่งขัน (MATCHMAKING)</h1>
+          <span class="font-bold text-sky-700">ห้อง: ${escapeHtml(room.code)}</span>
+        </header>
+
+        <main class="flex-1 flex flex-col items-center justify-center p-6">
+          <div class="w-full max-w-4xl grid grid-cols-1 md:grid-cols-3 gap-6 items-center">
+            <!-- Blue Team -->
+            <div class="bg-gradient-to-b from-sky-500 to-blue-700 border-4 border-sky-200 rounded-3xl p-6 text-center shadow-2xl">
+              <div class="w-20 h-20 mx-auto mb-3">${SVG_ICONS.blueAgent}</div>
+              <div class="text-xs font-bold uppercase tracking-wider text-sky-200">ฝ่ายสีน้ำเงิน</div>
+              <h2 class="text-3xl font-black text-white mt-1">${escapeHtml(blueTeam?.name || "")}</h2>
+            </div>
+
+            <!-- Center Controls -->
+            <div class="flex flex-col items-center gap-3">
+              <div class="text-4xl font-black text-amber-300 drop-shadow">VS</div>
+              <button id="btn-choose-spy" class="btn-game w-full py-4 rounded-2xl bg-gradient-to-b from-amber-400 to-amber-500 text-slate-950 font-black text-xl shadow-[0_5px_0_#b45309]">
+                Choose Spy 🕵️
+              </button>
+              <button id="btn-reroll" class="btn-game w-full py-3 rounded-2xl bg-white/15 hover:bg-white/25 border-2 border-white/30 text-white font-bold">
+                🎲 สุ่มใหม่
+              </button>
+              <button id="btn-match-back" class="btn-game w-full py-2.5 rounded-2xl bg-slate-800/90 hover:bg-slate-700 border border-slate-500 text-slate-200 font-bold text-sm">
+                ← กลับไปตั้งค่า
+              </button>
+            </div>
+
+            <!-- Red Team -->
+            <div class="bg-gradient-to-b from-rose-500 to-red-700 border-4 border-rose-200 rounded-3xl p-6 text-center shadow-2xl">
+              <div class="w-20 h-20 mx-auto mb-3">${SVG_ICONS.redAgent}</div>
+              <div class="text-xs font-bold uppercase tracking-wider text-rose-200">ฝ่ายสีแดง</div>
+              <h2 class="text-3xl font-black text-white mt-1">${escapeHtml(redTeam?.name || "")}</h2>
+            </div>
+          </div>
+        </main>
+      `;
+
+      document.getElementById("btn-choose-spy").onclick = startSpyVoting;
+      document.getElementById("btn-reroll").onclick = startRandomMatchmaking;
+      document.getElementById("btn-match-back").onclick = returnToLobby;
+    }
+
+    function renderAdminVoting(app, room) {
+      const match = room.match;
+      const players = Object.values(room.players || {});
+      const votes = match.votes || {};
+
+      const renderTeamVotes = (teamId, sideLabel, colorCls) => {
+        const team = room.teams[teamId];
+        const members = players.filter((p) => p.teamId === teamId && !p.isViewer);
+        return `
+          <div class="bg-slate-900/85 border-2 ${colorCls} rounded-3xl p-5">
+            <div class="text-xs font-bold opacity-80">${escapeHtml(sideLabel)}</div>
+            <h3 class="text-2xl font-black text-white mb-4">${escapeHtml(team?.name || "")}</h3>
+            <div class="space-y-2">
+              ${members.length === 0 ? `<div class="text-sm text-slate-400">ยังไม่มีสมาชิกในทีมนี้</div>` : members.map((m) => {
+                const count = Object.values(votes).filter((v) => v === m.id).length;
+                return `
+                  <div class="flex items-center justify-between px-4 py-3 rounded-xl bg-slate-800 border border-slate-700">
+                    <span class="font-bold text-white">${escapeHtml(m.name)}</span>
+                    <span class="px-3 py-1 rounded-full bg-amber-400 text-slate-950 font-black text-sm">${count} โหวต</span>
+                  </div>
+                `;
+              }).join("")}
+            </div>
+          </div>
+        `;
+      };
+
+      app.innerHTML = `
+        <header class="bg-white text-slate-900 shadow-lg px-6 py-3 flex items-center justify-between">
+          <h1 class="text-xl font-black">โหวตเลือก SPY ประจำทีม</h1>
+          <span class="font-bold text-sky-700">ห้อง: ${escapeHtml(room.code)}</span>
+        </header>
+
+        <main class="flex-1 max-w-5xl w-full mx-auto p-6 flex flex-col justify-center gap-6">
+          <div class="grid grid-cols-1 md:grid-cols-2 gap-6">
+            ${renderTeamVotes(match.blueTeamId, "ฝ่ายสีน้ำเงิน", "border-sky-400")}
+            ${renderTeamVotes(match.redTeamId, "ฝ่ายสีแดง", "border-rose-400")}
+          </div>
+
+          <div class="flex flex-wrap items-center justify-center gap-4">
+            <button id="btn-voting-back" class="btn-game px-8 py-4 rounded-2xl bg-slate-800 hover:bg-slate-700 border-2 border-slate-500 text-white font-bold text-lg shadow-[0_5px_0_#1e293b]">
+              ← กลับไปตั้งค่า
+            </button>
+            <button id="btn-launch-play" class="btn-game px-12 py-4 rounded-2xl bg-gradient-to-b from-emerald-400 to-emerald-600 text-slate-950 font-black text-2xl shadow-[0_6px_0_#065f46]">
+              PLAY เริ่มเกม! ▶
+            </button>
+          </div>
+        </main>
+      `;
+
+      document.getElementById("btn-voting-back").onclick = returnToLobby;
+      document.getElementById("btn-launch-play").onclick = launchMatchPlay;
+    }
+
+    // --- 10.4 PLAYER JOIN FLOWS ---
+    function renderPlayerJoinCode(app) {
+      app.innerHTML = `
+        <div class="flex-1 flex flex-col items-center justify-center p-6">
+          <div class="bg-slate-900/85 border-2 border-white/20 rounded-3xl p-6 max-w-md w-full text-center shadow-2xl">
+            <h2 class="text-2xl font-black text-white">กรอกรหัสห้อง</h2>
+            <p class="text-xs text-sky-300 mt-1 mb-5">ดูรหัส 4 หลักจากหน้าจอหลักของ Admin</p>
+
+            <input id="inp-room-code" type="text" maxlength="4" placeholder="ABCD" class="w-full text-center uppercase tracking-[0.4em] text-4xl font-black py-4 rounded-2xl bg-slate-950 border-2 border-sky-400 text-amber-300 focus:outline-none" />
+
+            <button id="btn-submit-code" class="btn-game w-full mt-5 py-4 rounded-2xl bg-gradient-to-b from-amber-400 to-amber-500 text-slate-950 font-black text-xl shadow-[0_5px_0_#b45309]">
+              เข้าห้อง ▶
+            </button>
+            <button id="btn-code-back" class="mt-4 text-sm text-sky-300 hover:underline font-semibold">← กลับหน้าหลัก</button>
+          </div>
+        </div>
+      `;
+
+      const inp = document.getElementById("inp-room-code");
+      inp.focus();
+      const submit = () => handlePlayerCheckRoomCode(inp.value);
+      document.getElementById("btn-submit-code").onclick = submit;
+      inp.onkeydown = (e) => { if (e.key === "Enter") submit(); };
+      document.getElementById("btn-code-back").onclick = () => {
+        state.view = "landing";
+        renderApp();
+      };
+    }
+
+    function renderPlayerJoinName(app) {
+      app.innerHTML = `
+        <div class="flex-1 flex flex-col items-center justify-center p-6">
+          <div class="bg-slate-900/85 border-2 border-white/20 rounded-3xl p-6 max-w-md w-full text-center shadow-2xl">
+            <div class="inline-block px-3 py-1 rounded-full bg-sky-500/20 text-sky-300 text-xs font-bold mb-2">
+              ห้อง ${escapeHtml(state.pendingRoomCode)}
+            </div>
+            <h2 class="text-2xl font-black text-white">ตั้งชื่อผู้เล่นของคุณ</h2>
+            <p class="text-xs text-sky-300 mt-1 mb-5">ชื่อนี้จะแสดงให้เพื่อนๆ ในห้องเห็น</p>
+
+            <input id="inp-player-name" type="text" maxlength="20" placeholder="เช่น น้องม่อน" class="w-full text-center text-2xl font-bold py-3.5 px-4 rounded-2xl bg-slate-950 border-2 border-sky-400 text-white focus:outline-none" />
+
+            <button id="btn-submit-name" class="btn-game w-full mt-5 py-4 rounded-2xl bg-gradient-to-b from-emerald-400 to-emerald-600 text-slate-950 font-black text-xl shadow-[0_5px_0_#065f46]">
+              ยืนยันชื่อ ▶
+            </button>
+          </div>
+        </div>
+      `;
+
+      const inp = document.getElementById("inp-player-name");
+      inp.focus();
+      const submit = () => handlePlayerRegisterName(inp.value);
+      document.getElementById("btn-submit-name").onclick = submit;
+      inp.onkeydown = (e) => { if (e.key === "Enter") submit(); };
+    }
+
+    // --- 10.5 PLAYER ROOM ROUTER ---
+    function renderPlayerRoomRouter(app) {
+      const room = state.roomData;
+      if (!room) return;
+
+      if (room.status === "lobby") {
+        renderPlayerLobby(app, room);
+      } else if (room.status === "matchmaking") {
+        renderPlayerMatchmakingWait(app, room);
+      } else if (room.status === "voting") {
+        renderPlayerVoting(app, room);
+      } else if (room.status === "playing") {
+        renderGameBoard(app, room, false);
+      } else if (room.status === "round_over" || room.status === "tournament_over") {
+        renderRoundOverScreen(app, room, false);
+      }
+    }
+
+    function renderPlayerLobby(app, room) {
+      const me = room.players?.[state.playerId];
+      const teams = Object.values(room.teams || {});
+      const players = Object.values(room.players || {});
+
+      app.innerHTML = `
+        <header class="bg-white text-slate-900 shadow-lg px-4 py-3 flex items-center justify-between">
+          <div class="font-black text-lg">ห้อง: <span class="text-sky-600">${escapeHtml(room.code)}</span></div>
+          <div class="text-sm font-bold bg-slate-100 px-3 py-1 rounded-full">👤 ${escapeHtml(me?.name || state.playerName)}</div>
+        </header>
+
+        <main class="flex-1 max-w-4xl w-full mx-auto p-4 pb-32">
+          <div class="text-center mb-4">
+            <h2 class="text-2xl font-black text-white">เลือกทีมของคุณ</h2>
+            <p class="text-xs text-sky-200">แตะที่กล่องทีมเพื่อย้ายชื่อของคุณเข้าทีมนั้น</p>
+          </div>
+
+          <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+            ${teams.map((t) => {
+              const members = players.filter((p) => p.teamId === t.id);
+              const isMyTeam = me?.teamId === t.id;
+              return `
+                <button data-pick-team="${t.id}" class="text-left p-4 rounded-2xl border-2 transition ${isMyTeam ? "bg-sky-900/90 border-amber-300 shadow-[0_0_20px_rgba(251,191,36,0.4)]" : "bg-slate-900/75 border-white/20 hover:border-sky-300"}">
+                  <div class="flex items-center justify-between mb-2">
+                    <span class="text-lg font-black ${isMyTeam ? "text-amber-300" : "text-white"}">${escapeHtml(t.name)}</span>
+                    ${isMyTeam ? `<span class="text-xs font-black px-2 py-0.5 rounded-full bg-amber-400 text-slate-950">ทีมของคุณ</span>` : `<span class="text-xs text-sky-300">แตะเพื่อเข้า</span>`}
+                  </div>
+                  <div class="flex flex-wrap gap-1.5">
+                    ${members.length === 0 ? `<span class="text-xs text-slate-400 italic">ยังไม่มีสมาชิก</span>` : members.map((m) => `
+                      <span class="px-2.5 py-1 rounded-lg text-xs font-bold ${m.ready ? "bg-emerald-500/30 text-emerald-200 border border-emerald-400/50" : "bg-slate-800 text-slate-200"}">
+                        ${escapeHtml(m.name)} ${m.ready ? "✓" : ""}
+                      </span>
+                    `).join("")}
+                  </div>
+                </button>
+              `;
+            }).join("")}
+          </div>
+        </main>
+
+        ${me?.teamId ? `
+          <div class="fixed bottom-0 inset-x-0 p-4 bg-slate-950/90 backdrop-blur border-t border-white/15 flex justify-center">
+            <button id="btn-player-ready" class="btn-ready ${me.ready ? "is-ready" : ""} w-full max-w-md py-4 rounded-2xl font-black text-2xl tracking-wide">
+              ${me.ready ? "READY! พร้อมแล้ว ✓" : "กดปุ่ม READY เพื่อยืนยัน"}
+            </button>
+          </div>
+        ` : ""}
+      `;
+
+      document.querySelectorAll("[data-pick-team]").forEach((btn) => {
+        btn.onclick = () => playerSelectTeam(btn.getAttribute("data-pick-team"));
+      });
+      const readyBtn = document.getElementById("btn-player-ready");
+      if (readyBtn) readyBtn.onclick = playerToggleReady;
+    }
+
+    function renderPlayerMatchmakingWait(app, room) {
+      const blueTeam = room.teams[room.match.blueTeamId];
+      const redTeam = room.teams[room.match.redTeamId];
+      app.innerHTML = `
+        <div class="flex-1 flex flex-col items-center justify-center p-6 text-center">
+          <div class="text-amber-300 font-black tracking-widest text-sm uppercase mb-2">กำลังสุ่มคู่แข่งขัน</div>
+          <h2 class="text-3xl font-black text-white mb-6">
+            <span class="text-sky-300">${escapeHtml(blueTeam?.name)}</span>
+            <span class="mx-3 text-amber-400">VS</span>
+            <span class="text-rose-300">${escapeHtml(redTeam?.name)}</span>
+          </h2>
+          <p class="text-sky-200 text-sm">รอ Admin ยืนยันคู่แข่งขันและกด Choose Spy...</p>
+        </div>
+      `;
+    }
+
+    function renderPlayerVoting(app, room) {
+      const me = room.players?.[state.playerId];
+      const match = room.match;
+      const inMatch = me && !me.isViewer && (me.teamId === match.blueTeamId || me.teamId === match.redTeamId);
+
+      if (!inMatch) {
+        app.innerHTML = `
+          <div class="flex-1 flex flex-col items-center justify-center p-6 text-center">
+            <div class="text-5xl mb-3">👀</div>
+            <h2 class="text-2xl font-black text-white">โหมดผู้ชม (Viewer)</h2>
+            <p class="text-sky-200 text-sm mt-2">ทีมที่ลงแข่งในรอบนี้กำลังโหวตเลือก Spy ประจำทีม...</p>
+          </div>
+        `;
+        return;
+      }
+
+      const myTeam = room.teams[me.teamId];
+      const teammates = Object.values(room.players || {}).filter((p) => p.teamId === me.teamId && !p.isViewer);
+      const myVote = match.votes?.[me.id] || null;
+
+      app.innerHTML = `
+        <header class="bg-white text-slate-900 shadow-lg px-4 py-3 flex items-center justify-between">
+          <span class="font-black">โหวตเลือก SPY ประจำทีม</span>
+          <span class="text-sm font-bold text-sky-700">${escapeHtml(myTeam?.name)}</span>
+        </header>
+
+        <main class="flex-1 max-w-md w-full mx-auto p-5 flex flex-col justify-center">
+          <h2 class="text-2xl font-black text-center text-white mb-1">เลือกใครเป็น SPY ดี?</h2>
+          <p class="text-xs text-sky-200 text-center mb-6">โหวตได้ 1 คน ผู้ที่ได้คะแนนสูงสุดจะเป็นคนใบ้คำของทีม</p>
+
+          <div class="space-y-3">
+            ${teammates.map((m) => {
+              const selected = myVote === m.id;
+              return `
+                <button data-vote-id="${m.id}" class="btn-game w-full p-4 rounded-2xl border-2 flex items-center justify-between font-bold text-lg ${selected ? "bg-amber-400 border-amber-100 text-slate-950 shadow-[0_4px_0_#b45309]" : "bg-slate-900/80 border-white/20 text-white hover:border-sky-300"}">
+                  <span>${escapeHtml(m.name)} ${m.id === me.id ? "(ตัวคุณเอง)" : ""}</span>
+                  <span>${selected ? "โหวตแล้ว ✓" : "เลือก"}</span>
+                </button>
+              `;
+            }).join("")}
+          </div>
+        </main>
+      `;
+
+      document.querySelectorAll("[data-vote-id]").forEach((btn) => {
+        btn.onclick = () => castSpyVote(btn.getAttribute("data-vote-id"));
+      });
+    }
+
+    // --- 10.6 MAIN GAME BOARD (Admin / Spy / Operative / Viewer) ---
+    function renderGameBoard(app, room, isAdmin) {
+      const match = room.match;
+      const board = match.board || [];
+      const me = !isAdmin ? room.players?.[state.playerId] : null;
+
+      const blueLeft = board.filter((c) => c.color === "blue" && !c.revealed).length;
+      const redLeft = board.filter((c) => c.color === "red" && !c.revealed).length;
+
+      const blueTeamName = room.teams[match.blueTeamId]?.name || "ทีมสีน้ำเงิน";
+      const redTeamName = room.teams[match.redTeamId]?.name || "ทีมสีแดง";
+
+      const isBlueSpy = me && match.spies?.blue === me.id;
+      const isRedSpy = me && match.spies?.red === me.id;
+      const isSpy = isBlueSpy || isRedSpy;
+      const isViewer = me && (me.isViewer || (me.teamId !== match.blueTeamId && me.teamId !== match.redTeamId));
+
+      const isActiveSpy = (match.turn === "blue" && isBlueSpy) || (match.turn === "red" && isRedSpy);
+      const isActiveGuesser = !isAdmin && !isSpy && !isViewer && match.phase === "guess" && match.activeGuesserId === me?.id;
+      const activeGuesserName = match.activeGuesserId ? (room.players?.[match.activeGuesserId]?.name || "ผู้เล่น") : "";
+
+      const remainingSec = match.phaseEndTime ? Math.max(0, Math.ceil((match.phaseEndTime - Date.now()) / 1000)) : 0;
+      const turnTeamName = match.turn === "blue" ? blueTeamName : redTeamName;
+      const turnColorText = match.turn === "blue" ? "text-sky-600" : "text-rose-600";
+
+      let bannerTitle = "";
+      if (match.phase === "hint") {
+        bannerTitle = `HINT — รอ SPY ${turnTeamName} ให้คำใบ้`;
+      } else if (isActiveGuesser) {
+        bannerTitle = `ตาของคุณแล้ว! แตะเลือกการ์ดเลย`;
+      } else {
+        bannerTitle = `MAKE YOUR GUESSES! (${activeGuesserName} กำลังเลือก)`;
+      }
+
+      app.innerHTML = `
+        <!-- Top White Header Bar (Matches reference aesthetic) -->
+        <header class="bg-white text-slate-900 shadow-lg px-3 sm:px-6 py-2.5 flex items-center justify-between gap-2">
+          <div class="flex items-center gap-2">
+            <span class="px-2.5 py-1 rounded-lg bg-slate-900 text-amber-300 font-black text-xs sm:text-sm">
+              ${isAdmin ? "ADMIN" : isSpy ? "🕵️ SPY" : isViewer ? "👀 VIEWER" : "OPERATIVE"}
+            </span>
+            <span class="hidden sm:inline text-xs font-bold text-slate-500">ห้อง ${escapeHtml(room.code)}</span>
+          </div>
+
+          <div class="text-center flex-1 truncate">
+            <span class="text-sm sm:text-xl font-black tracking-tight ${turnColorText}">${escapeHtml(bannerTitle)}</span>
+          </div>
+
+          <div class="flex items-center gap-2">
+            <div class="px-3 py-1 rounded-xl bg-slate-900 text-white font-black text-sm sm:text-lg flex items-center gap-1.5">
+              <span class="text-xs font-bold text-amber-300">${match.phase === "hint" ? "HINT" : "TIME"}</span>
+              <span id="live-timer-val">${remainingSec}s</span>
+            </div>
+            ${isAdmin ? `<button id="btn-admin-abort" title="กลับหน้าตั้งค่า" class="w-8 h-8 rounded-full bg-slate-200 hover:bg-rose-500 hover:text-white font-black text-sm">✕</button>` : ""}
+          </div>
+        </header>
+
+        <!-- Main Arena -->
+        <main class="flex-1 flex flex-col justify-between p-2 sm:p-4 max-w-7xl w-full mx-auto gap-3">
+          <div class="flex-1 grid grid-cols-1 lg:grid-cols-12 gap-3 items-center">
+
+            <!-- Left Team Panel (Blue) -->
+            <div class="lg:col-span-2 flex lg:flex-col items-center justify-between lg:justify-center gap-2 bg-sky-950/50 lg:bg-transparent p-2 sm:p-3 rounded-2xl border lg:border-0 border-sky-400/30">
+              <div class="flex lg:flex-col items-center gap-2">
+                <div class="w-11 h-11 sm:w-16 sm:h-16 ${match.turn === "blue" ? "ring-4 ring-amber-300 rounded-full" : "opacity-80"}">${SVG_ICONS.blueAgent}</div>
+                <div class="text-left lg:text-center">
+                  <div class="text-xs font-bold text-sky-200 truncate max-w-[110px]">${escapeHtml(blueTeamName)}</div>
+                  ${match.turn === "blue" ? `<span class="text-[10px] font-black px-2 py-0.5 rounded-full bg-amber-400 text-slate-950">กำลังเล่น</span>` : ""}
+                </div>
+              </div>
+              <div class="text-4xl sm:text-6xl font-black text-sky-300 drop-shadow-[0_4px_0_#0c4a6e]">${blueLeft}</div>
+            </div>
+
+            <!-- Center 5x5 Card Grid -->
+            <div class="lg:col-span-8 w-full">
+              <div class="grid grid-cols-5 gap-1.5 sm:gap-2.5">
+                ${board.map((card, idx) => {
+                  let cls = "cn-card";
+                  let innerHtml = "";
+
+                  if (card.revealed) {
+                    cls += ` revealed-${card.color}`;
+                    const icon = card.color === "bomb"
+                      ? SVG_ICONS.bomb
+                      : card.color === "neutral"
+                        ? SVG_ICONS.bystander
+                        : `<div class="w-6 h-6 sm:w-8 sm:h-8 mx-auto">${card.color === "blue" ? SVG_ICONS.blueAgent : SVG_ICONS.redAgent}</div>`;
+                    innerHtml = `
+                      <div class="h-full flex flex-col items-center justify-center p-1 text-center">
+                        ${icon}
+                        <span class="text-[10px] sm:text-xs font-bold text-white/90 line-through truncate max-w-full mt-0.5">${escapeHtml(card.word)}</span>
+                      </div>
+                    `;
+                  } else {
+                    if (isSpy) {
+                      cls += ` spy-key-${card.color}`;
+                    }
+                    if (isActiveGuesser) {
+                      cls += " cn-card-clickable cursor-pointer";
+                    }
+                    innerHtml = `
+                      <div class="flex-1 flex items-center justify-center px-1 py-1.5 sm:py-2 text-center">
+                        <span class="card-word text-slate-900 font-black text-[11px] sm:text-sm md:text-base leading-tight break-words">
+                          ${escapeHtml(card.word)}
+                        </span>
+                      </div>
+                      ${isSpy && card.color === "bomb" ? `<div class="absolute top-0.5 right-1 text-[10px]">💣</div>` : ""}
+                    `;
+                  }
+
+                  return `
+                    <button
+                      ${isActiveGuesser && !card.revealed ? `data-card-idx="${idx}"` : "disabled"}
+                      class="${cls} min-h-[56px] sm:min-h-[78px] md:min-h-[90px] flex flex-col justify-between w-full focus:outline-none"
+                    >
+                      ${innerHtml}
+                    </button>
+                  `;
+                }).join("")}
+              </div>
+            </div>
+
+            <!-- Right Team Panel (Red) -->
+            <div class="lg:col-span-2 flex lg:flex-col items-center justify-between lg:justify-center gap-2 bg-rose-950/50 lg:bg-transparent p-2 sm:p-3 rounded-2xl border lg:border-0 border-rose-400/30">
+              <div class="flex lg:flex-col items-center gap-2">
+                <div class="w-11 h-11 sm:w-16 sm:h-16 ${match.turn === "red" ? "ring-4 ring-amber-300 rounded-full" : "opacity-80"}">${SVG_ICONS.redAgent}</div>
+                <div class="text-left lg:text-center">
+                  <div class="text-xs font-bold text-rose-200 truncate max-w-[110px]">${escapeHtml(redTeamName)}</div>
+                  ${match.turn === "red" ? `<span class="text-[10px] font-black px-2 py-0.5 rounded-full bg-amber-400 text-slate-950">กำลังเล่น</span>` : ""}
+                </div>
+              </div>
+              <div class="text-4xl sm:text-6xl font-black text-rose-300 drop-shadow-[0_4px_0_#7f1d1d]">${redLeft}</div>
+            </div>
+          </div>
+
+          <!-- Bottom Action / Speech Bubble Bar -->
+          <div class="w-full max-w-3xl mx-auto pb-2">
+            ${match.phase === "hint" ? (
+              isActiveSpy ? `
+                <!-- Active Spy Hint Controls -->
+                <div class="bg-slate-900/95 border-2 border-amber-400 rounded-3xl p-3 sm:p-4 flex flex-wrap items-center justify-center gap-3 shadow-2xl">
+                  <input id="inp-spy-hint" type="text" value="${escapeHtml(state.spyHintWord)}" placeholder="พิมพ์คำใบ้ (หรือพูดแล้วกด Confirm)" class="flex-1 min-w-[160px] px-4 py-2.5 rounded-xl bg-slate-950 border border-slate-600 text-white font-bold focus:outline-none focus:border-amber-400" />
+                  <div class="flex items-center gap-2 bg-slate-800 px-3 py-1.5 rounded-xl border border-slate-600">
+                    <button id="btn-hint-minus" class="btn-game w-9 h-9 rounded-lg bg-rose-500 text-white font-black text-xl">−</button>
+                    <span id="spy-hint-count" class="w-8 text-center text-2xl font-black text-amber-300">${state.spyHintCount}</span>
+                    <button id="btn-hint-plus" class="btn-game w-9 h-9 rounded-lg bg-emerald-500 text-slate-950 font-black text-xl">+</button>
+                  </div>
+                  <button id="btn-confirm-hint" class="btn-game px-6 py-2.5 rounded-xl bg-gradient-to-b from-amber-400 to-amber-500 text-slate-950 font-black text-lg shadow-[0_4px_0_#b45309]">
+                    CONFIRM ✓
+                  </button>
+                </div>
+              ` : `
+                <div class="speech-bubble px-6 py-3 text-center font-black text-lg sm:text-2xl text-slate-700">
+                  HINT: กำลังรอ SPY ฝ่าย ${escapeHtml(turnTeamName)} ยืนยันคำใบ้...
+                </div>
+              `
+            ) : `
+              <!-- Guess Phase Speech Bubble -->
+              <div class="flex flex-wrap items-center justify-center gap-3">
+                <div class="speech-bubble px-6 sm:px-10 py-2.5 sm:py-3 flex items-center gap-3 ${isActiveGuesser ? "active-guesser-pulse" : ""}">
+                  <span class="text-xl sm:text-3xl font-black uppercase tracking-wide text-slate-900">
+                    ${escapeHtml(match.hint?.word || "คำใบ้")}
+                  </span>
+                  <span class="text-2xl sm:text-4xl font-black ${match.turn === "blue" ? "text-sky-600" : "text-rose-600"}">
+                    ${match.hint?.count || 1}
+                  </span>
+                </div>
+
+                ${isActiveGuesser ? `
+                  <button id="btn-end-turn" class="btn-game px-5 py-3 rounded-2xl bg-slate-900 hover:bg-slate-800 border-2 border-amber-300 text-amber-300 font-black text-sm shadow-lg">
+                    จบเทิร์น ⏭
+                  </button>
+                ` : ""}
+              </div>
+            `}
+          </div>
+        </main>
+      `;
+
+      // Bind Game Board events
+      if (isAdmin) {
+        const abortBtn = document.getElementById("btn-admin-abort");
+        if (abortBtn) abortBtn.onclick = returnToLobby;
+      }
+
+      if (match.phase === "hint" && isActiveSpy) {
+        const inp = document.getElementById("inp-spy-hint");
+        inp.oninput = (e) => { state.spyHintWord = e.target.value; };
+        document.getElementById("btn-hint-minus").onclick = () => {
+          state.spyHintCount = Math.max(1, state.spyHintCount - 1);
+          document.getElementById("spy-hint-count").textContent = state.spyHintCount;
+        };
+        document.getElementById("btn-hint-plus").onclick = () => {
+          state.spyHintCount = Math.min(9, state.spyHintCount + 1);
+          document.getElementById("spy-hint-count").textContent = state.spyHintCount;
+        };
+        document.getElementById("btn-confirm-hint").onclick = () => {
+          confirmSpyHint(state.spyHintWord, state.spyHintCount);
+        };
+      }
+
+      if (isActiveGuesser) {
+        document.querySelectorAll("[data-card-idx]").forEach((btn) => {
+          btn.onclick = () => handleCardClick(parseInt(btn.getAttribute("data-card-idx"), 10));
+        });
+        const endBtn = document.getElementById("btn-end-turn");
+        if (endBtn) endBtn.onclick = switchTurnToOpponent;
+      }
+    }
+
+    // --- 10.7 ROUND OVER / TOURNAMENT CHAMPION SCREEN ---
+    function renderRoundOverScreen(app, room, isAdmin) {
+      const match = room.match;
+      const isChamp = room.status === "tournament_over";
+      const winnerTeamId = match.winnerSide === "blue" ? match.blueTeamId : match.redTeamId;
+      const winnerTeam = room.teams[winnerTeamId];
+      const remainingTeams = Object.values(room.teams || {}).filter((t) => !t.eliminated);
+
+      app.innerHTML = `
+        <div class="flex-1 flex flex-col items-center justify-center p-6 text-center">
+          <div class="bg-slate-900/90 border-4 border-amber-400 rounded-3xl p-8 max-w-xl w-full shadow-2xl">
+            <div class="text-6xl mb-3">${isChamp ? "🏆" : "🎉"}</div>
+            <div class="text-sm font-black uppercase tracking-widest text-amber-300">
+              ${isChamp ? "ผู้ชนะเลิศประจำทัวร์นาเมนต์!" : "จบการแข่งขันในรอบนี้"}
+            </div>
+            <h2 class="text-4xl font-black text-white mt-2">${escapeHtml(winnerTeam?.name || "")} ชนะ!</h2>
+            <p class="text-sky-200 mt-2">${escapeHtml(match.winReason || "")}</p>
+
+            ${!isChamp ? `
+              <div class="mt-5 p-3 rounded-2xl bg-slate-800/80 text-xs text-slate-300">
+                ทีมที่แพ้ถูกเปลี่ยนสถานะเป็นผู้ชม (Viewer) แล้ว • เหลือทีมในทัวร์นาเมนต์อีก <span class="text-amber-300 font-black">${remainingTeams.length}</span> ทีม
+              </div>
+            ` : ""}
+
+            ${isAdmin ? `
+              <div class="flex flex-col sm:flex-row gap-3 justify-center mt-6">
+                ${!isChamp ? `
+                  <button id="btn-next-match" class="btn-game flex-1 py-4 rounded-2xl bg-gradient-to-b from-emerald-400 to-emerald-600 text-slate-950 font-black text-xl shadow-[0_5px_0_#065f46]">
+                    สุ่มคู่แข่งรอบถัดไป ▶
+                  </button>
+                ` : ""}
+                <button id="btn-reset-tourney" class="btn-game px-6 py-4 rounded-2xl bg-sky-600 hover:bg-sky-500 text-white font-bold text-lg shadow-[0_5px_0_#0369a1]">
+                  กลับหน้า Lobby (เริ่มใหม่ทั้งหมด)
+                </button>
+              </div>
+            ` : `
+              <p class="mt-6 text-sm text-sky-300">รอ Admin ดำเนินการรอบถัดไป...</p>
+            `}
+          </div>
+        </div>
+      `;
+
+      if (isAdmin) {
+        const nextBtn = document.getElementById("btn-next-match");
+        if (nextBtn) nextBtn.onclick = startRandomMatchmaking;
+        const resetBtn = document.getElementById("btn-reset-tourney");
+        if (resetBtn) resetBtn.onclick = resetTournamentToLobby;
+      }
+    }
+
+    // =========================================================================
+    // 11. BOOTSTRAP ON WINDOW LOAD
+    // =========================================================================
+    window.onload = function () {
+      initFirebase();
+    };
+  </script>
+</body>
+</html>
